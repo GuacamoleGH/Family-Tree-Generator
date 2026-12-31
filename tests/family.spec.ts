@@ -14,18 +14,18 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   await page.getByLabel("Primer apellido").fill("Vega");
   await page.getByLabel("Segundo apellido").fill("Soto");
   await btn("Guardar persona").click();
-  await page.getByText("Andrea Vega Soto", { exact: false }).first().click();
+  await page.getByText("Andrea Vega Soto", { exact: true }).first().click();
   await btn("Madre").click();
   await expect(page.getByLabel("Primer apellido")).toHaveValue("Soto");
   await page.getByLabel("Nombre *").fill("Ana");
   await btn("Guardar persona").click();
-  await page.getByText("Ana Soto", { exact: false }).first().click();
+  await page.getByText("Ana Soto", { exact: true }).first().click();
   await btn("Editar").click();
   await page.getByLabel("Notas").fill("Ficha ficticia");
   await btn("Guardar persona").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
-  await page.getByText("Ana Soto", { exact: false }).first().click();
+  await page.getByText("Ana Soto", { exact: true }).first().click();
   await expect(page.getByText("Ficha ficticia")).toBeVisible();
   page.once("dialog", (d) => d.accept());
   await btn("Eliminar persona").click();
@@ -34,7 +34,7 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   await btn("Recuperar a Ana Soto").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
-    page.getByText("Ana Soto", { exact: false }).first(),
+    page.getByText("Ana Soto", { exact: true }).first(),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     360,

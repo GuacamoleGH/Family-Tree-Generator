@@ -15,3 +15,7 @@ Ejecuta `node scripts/check.mjs` para probar permisos con cuentas ficticias. Par
 Solo se exige el nombre. Añade o vincula familiares desde la ficha. Las sugerencias de apellidos se pueden editar. Las fechas conservan su precisión y admiten «hacia», «antes de» y «después de». Usa el selector de foto para recortar imágenes de hasta 10 MB. El servidor guarda archivos protegidos de hasta 2 MiB.
 
 Cada cuenta tiene un documento de árbol en SQLite. El servidor comprueba la propiedad, la versión, las referencias, los ciclos y los duplicados. Conserva una versión anterior para deshacer y mantiene las relaciones de la papelera. Ejecuta `npm test` para las pruebas unitarias.
+
+## Navegación
+
+Pulsa una ficha para abrir sus datos o marca una persona como «Yo». Busca por nombre o apellidos, arrastra para desplazarte y usa la rueda o dos dedos para acercar. Las flechas de cada ficha controlan ascendientes, descendientes, hermanos y parejas. Se reserva el espacio de las ramas ocultas. La línea rosa une parejas y las líneas discontinuas de filiación indican adopción.

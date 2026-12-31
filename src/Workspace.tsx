@@ -27,6 +27,7 @@ import {
 import { Editor } from "./Editor";
 import { Avatar } from "./Photo";
 import "./work.css";
+import { Chart } from "./Chart";
 type Panel = Action | "Ficha" | "Papelera" | "Importar";
 export function Workspace() {
   const [tree, set] = useState<Tree>(empty),
@@ -194,15 +195,12 @@ export function Workspace() {
           </button>
         </section>
       ) : (
-        <div className="personlist">
-          {t.people.map((p) => (
-            <button key={p.id} onClick={() => show(p.id)}>
-              <Avatar p={p} />
-              {full(p)}
-              {t.me === p.id ? " · Yo" : ""}
-            </button>
-          ))}
-        </div>
+        <Chart
+          t={t}
+          focus={focus}
+          show={show}
+          labels={new Map([[t.me, "Yo"]])}
+        />
       )}
       {panel && (
         <div
