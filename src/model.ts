@@ -69,10 +69,12 @@ export function reversed(t: Tree, parents: Person[], child?: Person) {
   const mother = parents.find((p) => p.sex === "F"),
     father = parents.find((p) => p.sex === "M");
   if (!mother?.first && !father?.first) return false;
+  const matches = new Map<string, number>();
+  for (const l of t.links)
+    if (l.type === "parent" && parents.some((p) => p.id === l.a))
+      matches.set(l.b, (matches.get(l.b) || 0) + 1);
   const ids = new Set(
-    t.links
-      .filter((l) => l.type === "parent" && parents.some((p) => p.id === l.a))
-      .map((l) => l.b),
+    [...matches].filter(([, n]) => n === parents.length).map(([id]) => id),
   );
   for (const p of [
     ...(child ? [child] : []),
@@ -99,7 +101,14 @@ export function suggest(
   const maternal =
     parents.find((p) => p.sex === "F") ||
     parents.find((p) => p !== paternal && !p.placeholder);
-  let names = [paternal?.first || "", maternal?.first || ""];
+  const alternate =
+    !paternal && parents.length > 1
+      ? parents.find((p) => p !== maternal && !p.placeholder)
+      : undefined;
+  let names = [
+    paternal?.first || alternate?.first || "",
+    maternal?.first || "",
+  ];
   if (invert) names.reverse();
   const given = [base.first || "", base.second || ""];
   if (action === "Padre" || action === "Madre")

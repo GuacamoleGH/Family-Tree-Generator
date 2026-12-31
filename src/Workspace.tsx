@@ -88,6 +88,8 @@ export function Workspace() {
     N("");
     P(undefined);
     if (id) center(id);
+    else if (!next || !next.people.some((p) => !p.deleted && p.id === focus.id))
+      F({ id: next?.me || "" });
   }
   function commit(next?: Tree) {
     save(next).catch((e) => N(errorText(e)));
@@ -249,7 +251,13 @@ export function Workspace() {
           </button>
         </section>
       ) : (
-        <Chart t={t} focus={focus} show={show} labels={labels} />
+        <Chart
+          center={center}
+          t={t}
+          focus={focus}
+          show={show}
+          labels={labels}
+        />
       )}
       {panel && (
         <div
@@ -311,7 +319,9 @@ export function Workspace() {
                   <div className="row">
                     <Avatar p={base} />
                     <h2>{full(base)}</h2>
-                    <p className="kin">{labels.get(base.id)}</p>
+                    <p style={{ color: "var(--accent)" }}>
+                      {labels.get(base.id)}
+                    </p>
                   </div>
                   <p>
                     {

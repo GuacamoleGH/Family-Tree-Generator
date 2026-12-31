@@ -27,11 +27,13 @@ export function Chart({
   focus,
   show,
   labels,
+  center,
 }: {
   t: Tree;
   focus: { id: string };
   show: (id: string) => void;
   labels: Map<string, string>;
+  center: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null),
     stage = useRef<HTMLDivElement>(null);
@@ -55,7 +57,7 @@ export function Chart({
     const target = graph.byId.get(id);
     const b = bounds(target ? [target] : shown.length ? shown : graph.nodes);
     const k = target
-      ? Math.min(1.05, (el.clientWidth - 60) / W)
+      ? Math.min(el.clientWidth < 650 ? 0.94 : 1.05, (el.clientWidth - 60) / W)
       : Math.max(
           0.001,
           Math.min(
@@ -106,7 +108,12 @@ export function Chart({
       });
     behavior.current = ctrl;
     select(el).call(ctrl).on("dblclick.zoom", null);
-    frame(t.people.length > 30 ? current.p.id : "", true);
+    frame(
+      t.people.length > 30 || (el.clientWidth < 650 && t.people.length > 3)
+        ? current.p.id
+        : "",
+      true,
+    );
     return () => {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(anim.current);
@@ -124,6 +131,40 @@ export function Chart({
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   });
+  const partial = useMemo(() => {
+    if (!hidden.size) return [];
+    return graph.wires.flatMap((w) => {
+      const child = graph.byId.get(w.ids.at(-1)!)!;
+      if (
+        w.pair ||
+        hidden.has(child.p.id) ||
+        !w.ids.some((id) => hidden.has(id))
+      )
+        return [];
+      return w.ids
+        .slice(0, -1)
+        .filter((id) => !hidden.has(id))
+        .map((id) => {
+          const a = graph.byId.get(id)!;
+          const y = a.y + H + 65;
+          return {
+            key: id + ":" + child.p.id,
+            d:
+              "M" +
+              (a.x + W / 2) +
+              " " +
+              (a.y + H) +
+              "V" +
+              y +
+              "H" +
+              (child.x + W / 2) +
+              "V" +
+              child.y,
+            adopted: w.adopted,
+          };
+        });
+    });
+  }, [graph, hidden]);
   const visible = shown.filter(
     (n) =>
       view.k < 0.18 ||
@@ -141,6 +182,13 @@ export function Chart({
       <div className="viewport" ref={ref} aria-label="Árbol familiar">
         <div className="stage" ref={stage}>
           <svg className="wires" width="1" height="1" fill="none">
+            {partial.map((w) => (
+              <path
+                key={w.key}
+                d={w.d}
+                strokeDasharray={w.adopted ? "7 5" : undefined}
+              />
+            ))}
             {graph.wires.map((w, i) =>
               w.ids.some((id) => hidden.has(id)) ||
               !w.ids.some((id) => visibleIds.has(id)) ? null : (
@@ -263,10 +311,7 @@ export function Chart({
           title="Volver a mí"
           aria-label="Volver a mí"
           disabled={!t.me}
-          onClick={() => {
-            fold([]);
-            frame(t.me);
-          }}
+          onClick={() => center(t.me)}
         >
           <Crosshair />
           <span className="wide">Volver a mí</span>

@@ -1,0 +1,38 @@
+name: raices
+services:
+  raices:
+    build: .
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${RAICES_PORT:-8192}:8090"
+    environment:
+      PRODUCTION: "true"
+      APP_URL: ${APP_URL:?Configura APP_URL en .env}
+      REGISTRATION: ${REGISTRATION:-false}
+      REQUIRE_VERIFICATION: ${REQUIRE_VERIFICATION:-true}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_TLS: ${SMTP_TLS:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      PB_ENCRYPTION_KEY: ${PB_ENCRYPTION_KEY:?Genera una clave aleatoria de 32 caracteres}
+      TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-false}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      - data:/app/pb_data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 12s
+volumes:
+  data:
+    name: ${RAICES_VOLUME:-raices_data}

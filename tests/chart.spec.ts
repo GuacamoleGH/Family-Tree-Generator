@@ -79,7 +79,13 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
   await page.locator(".results button").first().click();
   await expect(page.locator(".chosen strong")).toHaveText("Sofía Ruiz");
   await page.getByLabel("Volver a mí").click();
+  await expect(page.locator(".chosen strong")).toHaveText("Inés López");
   await page.getByLabel("Ajustar a pantalla").click();
+  await page.getByLabel("Cambiar tema").click();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.reload();
+  await expect(page.locator(".mine")).toBeVisible();
+  await page.screenshot({ path: ".tmp/mobile.png", animations: "disabled" });
 });
 
 import { readFile } from "node:fs/promises";
@@ -91,16 +97,14 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
   await seed(page, demo());
   await page.locator(".card").filter({ hasText: "Inés López" }).click();
   await page.getByText("Editar", { exact: true }).click();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "foto.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
-        "base64",
-      ),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "foto.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
   await expect(page.locator("canvas")).toBeVisible();
   await page.waitForTimeout(100);
   await page.getByText("Guardar persona").click();
