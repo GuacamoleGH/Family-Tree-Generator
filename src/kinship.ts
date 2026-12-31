@@ -154,9 +154,20 @@ export function kinship(t: Tree) {
         2,
         word(byId.get(e.id)!, "Yerno", "Nuera", "Pareja de mi descendiente"),
       );
-  for (const parent of mine) for (const sibling of siblings(parent)) for (const partner of partners(sibling)) {
-    offer(partner.id,4,word(byId.get(partner.id)!,"Tío político","Tía política","Pareja de un tío/a"))
-  }
+  for (const parent of mine)
+    for (const sibling of siblings(parent))
+      for (const partner of partners(sibling)) {
+        offer(
+          partner.id,
+          4,
+          word(
+            byId.get(partner.id)!,
+            "Tío político",
+            "Tía política",
+            "Pareja de un tío/a",
+          ),
+        );
+      }
   for (const id of mine)
     for (const e of partners(id))
       if (e.id !== t.me) {

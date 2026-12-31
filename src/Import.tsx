@@ -1,0 +1,148 @@
+import { useState } from "react";
+import { decodeGed, importGed } from "./gedcom";
+import { type Tree, warnings, full } from "./model";
+import { errorText } from "./api";
+export function Import({
+  tree,
+  save,
+}: {
+  tree: Tree;
+  save: (next: Tree, id: string) => Promise<void>;
+}) {
+  const [report, set] = useState<ReturnType<typeof importGed>>();
+  const [error, E] = useState(""),
+    [busy, B] = useState(false);
+  const [skip, S] = useState(false);
+  const issues = report ? [...report.warnings, ...warnings(report.tree)] : [];
+  return (
+    <div className="stack">
+      <p>
+        Selecciona un GEDCOM 5.5.1 o 7. Las fichas se añadirán al árbol actual.
+        Podrás deshacer la importación hasta el siguiente cambio.
+      </p>
+      <label>
+        Archivo GEDCOM
+        <input
+          type="file"
+          accept=".ged,.gedcom"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            set(undefined);
+            E("");
+            S(false);
+            try {
+              if (file.size > 25000000) throw Error("El archivo supera 25 MB.");
+              const text = decodeGed(new Uint8Array(await file.arrayBuffer()));
+              set(importGed(text, tree.people));
+            } catch (err) {
+              E(errorText(err));
+            }
+          }}
+        />
+      </label>
+      {report && (
+        <>
+          <h3>GEDCOM {report.version}</h3>
+          <p>
+            {report.tree.people.length} personas · {report.tree.links.length}{" "}
+            relaciones · {report.review.size} apellidos para revisar
+          </p>
+          {!!report.duplicates.length && (
+            <details open>
+              <summary>
+                Posibles duplicados ({report.duplicates.length})
+              </summary>
+              <p>
+                {report.duplicates.join(", ")}. Se crearán fichas separadas.
+              </p>
+            </details>
+          )}
+          {!!issues.length && (
+            <details open>
+              <summary>Avisos ({issues.length})</summary>
+              {issues.map((s, i) => (
+                <p key={i}>{s}</p>
+              ))}
+            </details>
+          )}
+          <details>
+            <summary>Revisar apellidos</summary>
+            {report.tree.people
+              .filter((p) => report.review.has(p.id))
+              .map((p) => (
+                <fieldset key={p.id}>
+                  <legend>{p.name}</legend>
+                  <div className="two">
+                    {(["first", "second"] as const).map((k) => (
+                      <label key={k}>
+                        {k === "first" ? "Primer apellido" : "Segundo apellido"}
+                        <input
+                          value={p[k] || ""}
+                          onChange={(e) => {
+                            p[k] = e.target.value;
+                            set({ ...report });
+                          }}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
+          </details>
+          <label>
+            Persona que marcarás como «Yo»
+            <select
+              value={report.tree.me}
+              onChange={(e) =>
+                set({ ...report, tree: { ...report.tree, me: e.target.value } })
+              }
+            >
+              <option value="">
+                {tree.me ? "Conservar «Yo» actual" : "Seleccionar más adelante"}
+              </option>
+              {report.tree.people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {full(p)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={skip}
+              onChange={(e) => S(e.target.checked)}
+            />
+            He revisado el resumen
+          </label>
+          <button
+            className="primary"
+            disabled={!skip || busy}
+            onClick={async () => {
+              const data = report.tree;
+              B(true);
+              try {
+                await save(
+                  {
+                    people: [...tree.people, ...data.people],
+                    links: [...tree.links, ...data.links],
+                    me: data.me || tree.me,
+                  },
+                  data.me || data.people[0].id,
+                );
+              } catch (e) {
+                E(errorText(e));
+              } finally {
+                B(false);
+              }
+            }}
+          >
+            {busy ? "Importando…" : "Importar personas"}
+          </button>
+        </>
+      )}
+      {error && <div role="status">{error}</div>}
+    </div>
+  );
+}

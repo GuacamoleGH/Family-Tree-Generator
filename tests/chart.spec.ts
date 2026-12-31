@@ -81,6 +81,65 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
   await page.getByLabel("Volver a mí").click();
   await page.getByLabel("Ajustar a pantalla").click();
 });
+
+import { readFile } from "node:fs/promises";
+import { unzipSync } from "fflate";
+import { importGed } from "../src/gedcom";
+test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async ({
+  page,
+}) => {
+  await seed(page, demo());
+  await page.locator(".card").filter({ hasText: "Inés López" }).click();
+  await page.getByText("Editar", { exact: true }).click();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "foto.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.waitForTimeout(100);
+  await page.getByText("Guardar persona").click();
+  await expect(page.locator(".mine img")).toBeVisible();
+  let file = Buffer.alloc(0) as Buffer;
+  for (const name of [
+    "Imagen PNG",
+    "Documento PDF",
+    "ZIP con fotos",
+    "GEDCOM 5.5.1",
+    "GEDCOM 7",
+  ]) {
+    await page.getByLabel("Archivos").click();
+    const download = page.waitForEvent("download", { timeout: 6000 });
+    await page.getByText(name, { exact: true }).click();
+    file = await readFile(await (await download).path());
+    if (name.includes("ZIP"))
+      expect(Object.keys(unzipSync(file)).some((k) => k.endsWith(".jpg"))).toBe(
+        true,
+      );
+    if (name.includes("PDF"))
+      expect(file.subarray(0, 4).toString()).toBe("%PDF");
+    if (name.includes("PNG"))
+      expect(file.subarray(1, 4).toString()).toBe("PNG");
+    if (name.includes("GEDCOM"))
+      expect(importGed(file.toString()).tree.people.length).toBe(9);
+  }
+  await page.getByLabel("Archivos").click();
+  await page.getByText("Importar GEDCOM").click();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({ name: "arbol.ged", mimeType: "text/plain", buffer: file });
+  await expect(page.getByText("Posibles duplicados (9)")).toBeVisible();
+  await page.getByRole("checkbox").check();
+  await page.getByText("Importar personas").click();
+  await expect(page.getByText("18 personas", { exact: true })).toBeVisible();
+  await page.getByLabel("Deshacer").click();
+  await expect(page.getByText("9 personas", { exact: true })).toBeVisible();
+});
 test("Navegación real con mil fichas", async ({ page }) => {
   await seed(page, complex(1000));
   await page.getByPlaceholder("Buscar persona").fill("p980");

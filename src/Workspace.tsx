@@ -27,6 +27,9 @@ import {
 import { Editor } from "./Editor";
 import { Avatar } from "./Photo";
 import "./work.css";
+import { Import } from "./Import";
+import { exportData, formats } from "./exports";
+import { FolderOpen, Upload, Download } from "lucide-react";
 import { kinship } from "./kinship";
 import { Chart } from "./Chart";
 type Panel = Action | "Ficha" | "Papelera" | "Importar";
@@ -38,6 +41,7 @@ export function Workspace() {
     [selected, select] = useState(""),
     [query, Q] = useState(""),
     [notice, N] = useState("");
+  const [menu, M] = useState(false);
   const [focus, F] = useState({ id: "" });
   const t = useMemo(() => active(tree), [tree]);
   const labels = useMemo(() => kinship(t), [t]);
@@ -113,7 +117,7 @@ export function Workspace() {
         .slice(0, 20)
     : [];
   return (
-    <main>
+    <main onClick={() => M(false)}>
       <div className="tools">
         <div className="search">
           <div className="field">
@@ -154,6 +158,54 @@ export function Workspace() {
           {t.people.length} {t.people.length === 1 ? "persona" : "personas"}
         </small>
         <div className="spacer" />
+        <div
+          style={{ position: "relative" }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            disabled={rev < 0}
+            title="Importar y exportar"
+            aria-label="Archivos"
+            className="icon"
+            onClick={() => M(!menu)}
+          >
+            <FolderOpen />
+          </button>
+          {menu && (
+            <div
+              className="dropdown"
+              style={{ width: 222, left: "auto", right: "-60px" }}
+            >
+              <button
+                onClick={() => {
+                  P("Importar");
+                  M(false);
+                }}
+              >
+                <Upload />
+                Importar GEDCOM
+              </button>
+              {formats.map((f) => (
+                <button
+                  key={f}
+                  onClick={async () => {
+                    M(false);
+                    N("Preparando descarga…");
+                    try {
+                      await exportData(f, tree);
+                      N("");
+                    } catch (e) {
+                      N(errorText(e));
+                    }
+                  }}
+                >
+                  <Download />
+                  {f}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <button
           className="icon"
           disabled={!canUndo}
@@ -209,13 +261,15 @@ export function Workspace() {
           <aside role="dialog" className="panel stack" key={panel + selected}>
             <div className="row">
               <h2>
-                {panel === "Ficha"
-                  ? "Ficha personal"
-                  : panel === "Editar"
-                    ? "Editar persona"
-                    : panel === "Papelera"
-                      ? "Papelera"
-                      : "Añadir " + panel.toLowerCase()}
+                {panel === "Importar"
+                  ? "Importar GEDCOM"
+                  : panel === "Ficha"
+                    ? "Ficha personal"
+                    : panel === "Editar"
+                      ? "Editar persona"
+                      : panel === "Papelera"
+                        ? "Papelera"
+                        : "Añadir " + panel.toLowerCase()}
               </h2>
               <div className="spacer" />
               <button
@@ -226,7 +280,9 @@ export function Workspace() {
                 <X />
               </button>
             </div>
-            {panel === "Papelera" ? (
+            {panel === "Importar" ? (
+              <Import tree={tree} save={save} />
+            ) : panel === "Papelera" ? (
               <>
                 {!tree.people.some((p) => p.deleted) && (
                   <p>La papelera está vacía.</p>
@@ -398,9 +454,7 @@ export function Workspace() {
                 </>
               )
             ) : (
-              panel !== "Importar" && (
-                <Editor t={t} action={panel} base={base} save={apply} />
-              )
+              <Editor t={t} action={panel} base={base} save={apply} />
             )}
           </aside>
         </div>
