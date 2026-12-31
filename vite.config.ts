@@ -3,6 +3,9 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     strictPort: true,
+    watch: {
+      ignored: ["**/.tmp/**", "**/pb_data/**", "**/backups/**", "**/.tools/**"],
+    },
     fs: {
       deny: [
         ".env",

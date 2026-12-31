@@ -1,11 +1,6 @@
 onBootstrap((e) => {
   e.next();
-  let u;
-  try {
-    u = e.app.findCollectionByNameOrId("users");
-  } catch {
-    return;
-  }
+  const u = e.app.findCollectionByNameOrId("users");
   const clientId = $os.getenv("GOOGLE_CLIENT_ID"),
     clientSecret = $os.getenv("GOOGLE_CLIENT_SECRET");
   const enabled = !!clientId && !!clientSecret;

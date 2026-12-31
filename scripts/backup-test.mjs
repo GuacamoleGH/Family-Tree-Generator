@@ -1,5 +1,7 @@
 import { backend } from "./server.mjs";
 import { restore } from "./restore.mjs";
+import { existsSync, writeFileSync } from "node:fs";
+import { zipSync } from "fflate";
 import { randomUUID, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { setTimeout as wait } from "node:timers/promises";
@@ -100,7 +102,19 @@ await run(dir, async (pb) => {
     "OK copia, programación, rotación configurada y borrado en cascada",
   );
 });
-restore(file, target);
+const invalid = dir + "/invalid.zip";
+writeFileSync(
+  invalid,
+  zipSync({ "data.db": new Uint8Array(0), "../archivo": new Uint8Array(0) }),
+);
+assert.throws(() => restore(invalid, target), /Ruta/);
+assert(!existsSync(target));
+writeFileSync(invalid, zipSync({ "data.db": new Uint8Array(0) }));
+assert.throws(() => restore(invalid, target + "-bad"), /copia/);
+execFileSync(process.execPath, ["scripts/restore.mjs", file, target], {
+  stdio: "inherit",
+});
+assert(!existsSync(target + "/.restoring"));
 assert.throws(() => restore(file, target), /vacía/);
 await run(target, async (pb) => {
   await pb.collection("users").authWithPassword(email, password);

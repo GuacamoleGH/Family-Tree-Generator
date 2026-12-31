@@ -1,6 +1,4 @@
-import { spawn, execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
 export function backend(dir, port, env = process.env) {
   const bin =
     ".tools/pocketbase" + (process.platform === "win32" ? ".exe" : "");
@@ -12,18 +10,6 @@ export function backend(dir, port, env = process.env) {
     "--publicDir=dist",
   ];
   if (env.PB_ENCRYPTION_KEY) args.push("--encryptionEnv=PB_ENCRYPTION_KEY");
-  if (!existsSync(dir + "/data.db"))
-    execFileSync(
-      bin,
-      [
-        "superuser",
-        "create",
-        "local@example.invalid",
-        randomBytes(32).toString("hex"),
-        ...args,
-      ],
-      { env, stdio: "inherit" },
-    );
   return spawn(
     bin,
     [

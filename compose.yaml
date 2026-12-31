@@ -1,38 +1,55 @@
 name: raices
 services:
   raices:
-    build: .
+    build:
+      context: .
+      target: runtime
     restart: unless-stopped
     init: true
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,mode=1777
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
+    stop_grace_period: 30s
     ports:
-      - "127.0.0.1:${RAICES_PORT:-8192}:8090"
+      - target: 8090
+        published: "${RAICES_PORT:-8192}"
+        host_ip: "127.0.0.1"
+        protocol: tcp
     environment:
       PRODUCTION: "true"
-      APP_URL: ${APP_URL:?Configura APP_URL en .env}
-      REGISTRATION: ${REGISTRATION:-false}
-      REQUIRE_VERIFICATION: ${REQUIRE_VERIFICATION:-true}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_TLS: ${SMTP_TLS:-false}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM: ${SMTP_FROM:-}
-      PB_ENCRYPTION_KEY: ${PB_ENCRYPTION_KEY:?Genera una clave aleatoria de 32 caracteres}
-      TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-false}
-      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      APP_URL: "${APP_URL:?Configura APP_URL en .env}"
+      REGISTRATION: "${REGISTRATION-false}"
+      REQUIRE_VERIFICATION: "${REQUIRE_VERIFICATION-true}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT-587}"
+      SMTP_TLS: "${SMTP_TLS-false}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      PB_ENCRYPTION_KEY: "${PB_ENCRYPTION_KEY:?Configura la clave de cifrado en .env}"
+      TRUST_CLOUDFLARE: "${TRUST_CLOUDFLARE-false}"
+      BACKUP_KEEP: "${BACKUP_KEEP-14}"
+      RAICES_PORT: "${RAICES_PORT:-8192}"
+      RAICES_VOLUME: "${RAICES_VOLUME:-raices_data}"
     volumes:
       - data:/app/pb_data
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:8090/api/health"]
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 12s
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 volumes:
   data:
-    name: ${RAICES_VOLUME:-raices_data}
+    name: "${RAICES_VOLUME:-raices_data}"

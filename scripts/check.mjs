@@ -71,14 +71,12 @@ await run({}, async () => {
     (e) => e.status === 400,
   );
   await assert.rejects(
-    b
-      .collection("users")
-      .create({
-        email: "tres@example.com",
-        username: "Mi.Rama-1",
-        password,
-        passwordConfirm: password,
-      }),
+    b.collection("users").create({
+      email: "tres@example.com",
+      username: "Mi.Rama-1",
+      password,
+      passwordConfirm: password,
+    }),
     (e) => e.status === 400,
   );
   await rename(a, "Árbol_Ñ");
@@ -111,6 +109,23 @@ await run({}, async () => {
   data.set("image", image, "ejemplo.png");
   data.set("owner", id);
   const p = await a.collection("photos").create(data);
+  const disallowed = new FormData();
+  disallowed.set("owner", id);
+  for (const file of [
+    new Blob(["texto"], { type: "text/plain" }),
+    new Blob([image, new Uint8Array(2097152)], { type: "image/png" }),
+  ]) {
+    disallowed.set("image", file, "ejemplo.png");
+    await assert.rejects(a.collection("photos").create(disallowed), (e) =>
+      [400, 413].includes(e.status),
+    );
+  }
+  await assert.rejects(b.collection("photos").delete(p.id));
+  const thumb = a.files.getURL(p, p.image, {
+    thumb: "160x160",
+    token: await b.files.getToken(),
+  });
+  assert.equal((await fetch(thumb)).ok, false);
   await assert.rejects(b.collection("photos").create(data));
   await assert.rejects(b.collection("photos").getOne(p.id));
   await assert.rejects(b.collection("users").delete(id));
@@ -140,6 +155,13 @@ await run({}, async () => {
       method: "PUT",
       body: { revision, tree },
     });
+  await assert.rejects(
+    save(new PocketBase(url), 0, tree),
+    (e) => e.status === 401,
+  );
+  const foreign = structuredClone(tree);
+  foreign.people[0].photo = { id: p.id, file: p.image };
+  await assert.rejects(save(b, 0, foreign), (e) => e.status === 400);
   await save(a, 0, tree);
   const row = (await a.collection("trees").getFullList())[0];
   assert.equal((await b.collection("trees").getFullList()).length, 0);

@@ -17,6 +17,7 @@ backups/
 *.ged
 *.gedcom
 *.zip
+*.zip.sha256
 node_modules/
 dist/
 build/

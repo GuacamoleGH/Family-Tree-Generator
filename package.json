@@ -8,7 +8,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "verify": "npm run build && npm test && node scripts/check.mjs && node scripts/mail-test.mjs && node scripts/backup-test.mjs && npm run e2e",
+    "verify": "npm run build && npm test && node scripts/check.mjs && node scripts/mail-test.mjs && node scripts/backup-test.mjs && node scripts/production-test.mjs && npm run e2e",
     "e2e": "node scripts/browser.mjs",
     "format": "prettier --write src tests scripts pb_hooks pb_migrations"
   },
