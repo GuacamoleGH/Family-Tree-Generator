@@ -70,6 +70,45 @@ await run({}, async () => {
     );
     assert.equal(res.ok, expected);
   }
+  const tree = {
+    people: ["a", "b", "c"].map((name) => ({
+      name,
+      id: name,
+      sex: "U",
+      status: "unknown",
+    })),
+    me: "a",
+    links: [{ a: "a", b: "b", type: "parent", kind: "Biológica" }],
+  };
+  const save = (client, revision, tree) =>
+    client.send("/api/raices/tree", {
+      method: "PUT",
+      body: { revision, tree },
+    });
+  await save(a, 0, tree);
+  const row = (await a.collection("trees").getFullList())[0];
+  assert.equal((await b.collection("trees").getFullList()).length, 0);
+  await assert.rejects(b.collection("trees").getOne(row.id));
+  await assert.rejects(b.collection("trees").update(row.id, { state: "{}" }));
+  await assert.rejects(save(a, 0, tree), (e) => e.status === 409);
+  for (const edge of [tree.links[0], { ...tree.links[0], a: "b", b: "a" }]) {
+    await assert.rejects(
+      save(a, 1, { ...tree, links: [...tree.links, edge] }),
+      (e) => e.status === 400,
+    );
+  }
+  await a.send("/api/raices/tree", {
+    method: "PUT",
+    body: { revision: 1, undo: true },
+  });
+  assert.equal(
+    JSON.parse((await a.collection("trees").getOne(row.id)).state).people
+      .length,
+    0,
+  );
+  console.log(
+    "OK privacidad del árbol, concurrencia, ciclos, duplicados y deshacer",
+  );
   await a.collection("users").delete(id);
   await assert.rejects(a.collection("users").authRefresh());
   console.log("OK cuentas, foto protegida y aislamiento");
@@ -106,3 +145,4 @@ await run({ REQUIRE_VERIFICATION: "true" }, async () => {
   );
   console.log("OK verificación obligatoria");
 });
+process.exit(0);

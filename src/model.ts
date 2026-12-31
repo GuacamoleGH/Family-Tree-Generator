@@ -1,0 +1,187 @@
+export type Person = {
+  id: string;
+  name: string;
+  first?: string;
+  second?: string;
+  sex: "M" | "F" | "U";
+  status: "alive" | "dead" | "unknown";
+  birth?: string;
+  birthPlace?: string;
+  death?: string;
+  deathPlace?: string;
+  notes?: string;
+  photo?: { id: string; file: string };
+  deleted?: boolean;
+  placeholder?: boolean;
+};
+export type Link = {
+  type: "parent" | "pair";
+  a: string;
+  b: string;
+  kind: string;
+};
+export type Tree = { people: Person[]; links: Link[]; me: string };
+export type Action =
+  "Persona" | "Padre" | "Madre" | "Hermano" | "Pareja" | "Hijo" | "Editar";
+export const pairs = [
+  "Matrimonio",
+  "Pareja de hecho",
+  "Separación",
+  "Divorcio",
+  "Viudedad",
+];
+export const filiations = ["Biológica", "Adoptiva"];
+export const fresh = (): Person => ({
+  id: crypto.randomUUID(),
+  name: "",
+  sex: "U",
+  status: "unknown",
+});
+export const empty = (): Tree => ({ people: [], links: [], me: "" });
+export const full = (p: Person) =>
+  [p.name, p.first, p.second].filter(Boolean).join(" ");
+export const normalize = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+export function active(t: Tree) {
+  const people = t.people.filter((p) => !p.deleted),
+    ids = new Set(people.map((p) => p.id));
+  return {
+    people,
+    links: t.links.filter((l) => ids.has(l.a) && ids.has(l.b)),
+    me: ids.has(t.me) ? t.me : "",
+  };
+}
+export function family(t: Tree, id: string) {
+  const near = t.links.filter((l) => l.a === id || l.b === id);
+  const byId = new Map(t.people.map((p) => [p.id, p]));
+  const parents = near
+    .filter((l) => l.type === "parent" && l.b === id)
+    .map((l) => byId.get(l.a)!);
+  const partners = near
+    .filter((l) => l.type === "pair")
+    .map((l) => byId.get(l.a === id ? l.b : l.a)!);
+  return { parents, partners, near, byId };
+}
+export function reversed(t: Tree, parents: Person[], child?: Person) {
+  const mother = parents.find((p) => p.sex === "F"),
+    father = parents.find((p) => p.sex === "M");
+  if (!mother?.first && !father?.first) return false;
+  const ids = new Set(
+    t.links
+      .filter((l) => l.type === "parent" && parents.some((p) => p.id === l.a))
+      .map((l) => l.b),
+  );
+  for (const p of [
+    ...(child ? [child] : []),
+    ...t.people.filter((p) => ids.has(p.id)),
+  ]) {
+    if (p.first && p.second && p.first !== p.second) {
+      if (p.first === mother?.first || p.second === father?.first) return true;
+      if (p.second === mother?.first || p.first === father?.first) return false;
+    }
+  }
+  return false;
+}
+export function suggest(
+  action: Action,
+  base: Person | undefined,
+  parents: Person[],
+  invert = false,
+  all = true,
+) {
+  if (!base) return ["", ""];
+  const paternal =
+    parents.find((p) => p.sex === "M") ||
+    parents.find((p) => p.sex === "U" && !p.placeholder);
+  const maternal =
+    parents.find((p) => p.sex === "F") ||
+    parents.find((p) => p !== paternal && !p.placeholder);
+  let names = [paternal?.first || "", maternal?.first || ""];
+  if (invert) names.reverse();
+  const given = [base.first || "", base.second || ""];
+  if (action === "Padre" || action === "Madre")
+    return [given[Number((action === "Madre") !== invert)], ""];
+  if (action === "Hermano" && all) return given.map((s, i) => s || names[i]);
+  return action === "Hijo" || action === "Hermano" ? names : ["", ""];
+}
+export function parseDate(s = "") {
+  const match = normalize(s.trim()).match(
+    /^(?:(hacia|antes de|despues de)\s+)?(?:(?:(\d{1,2})[\/.\-])?(\d{1,2})[\/.\-])?(\d{4})$/,
+  );
+  if (!match) return null;
+  const [, q, d, m, y] = match;
+  const year = +y,
+    month = Number(m),
+    day = Number(d);
+  const last = month
+    ? new Date(Date.UTC(year < 100 ? year + 400 : year, month, 0)).getUTCDate()
+    : 31;
+  if (!year || (m && (!month || month > 12)) || (d && (!day || day > last)))
+    return null;
+  const min = year * 10000 + (month || 1) * 100 + (day || 1),
+    max = year * 10000 + (month || 12) * 100 + (day || last);
+  return {
+    q,
+    year,
+    month: month || 0,
+    day: day || 0,
+    min: q === "antes de" ? -Infinity : q === "despues de" ? max + 1 : min,
+    max: q === "despues de" ? Infinity : q === "antes de" ? min - 1 : max,
+  };
+}
+export function warnings(t: Tree) {
+  const byId = new Map(t.people.map((p) => [p.id, p])),
+    issues: string[] = [];
+  const before = (a?: string, b?: string) =>
+    (parseDate(a)?.max ?? Infinity) < (parseDate(b)?.min ?? -Infinity);
+  for (const p of t.people)
+    if (before(p.death, p.birth))
+      issues.push(full(p) + " figura como fallecido antes de nacer.");
+  for (const l of t.links)
+    if (l.type === "parent") {
+      const p = byId.get(l.a)!,
+        c = byId.get(l.b)!;
+      if (before(c.birth, p.birth))
+        issues.push(full(c) + " nació antes que " + full(p) + ".");
+    }
+  return issues;
+}
+export function addRelative(
+  t: Tree,
+  p: Person,
+  action: Action,
+  base: Person | undefined,
+  kind: string,
+  parents: Person[],
+) {
+  if (action === "Editar")
+    return { ...t, people: t.people.map((x) => (x.id === p.id ? p : x)) };
+  const people = t.people.slice(),
+    links = t.links.slice();
+  const add = (x: Person) => {
+    if (!people.some((y) => y.id === x.id)) people.push(x);
+  };
+  add(p);
+  const parent = (a: Person, b: Person) =>
+    links.push({ type: "parent", a: a.id, b: b.id, kind });
+  if (base) {
+    if (action === "Padre" || action === "Madre") parent(p, base);
+    if (action === "Pareja")
+      links.push({ type: "pair", a: base.id, b: p.id, kind });
+    if (action === "Hermano" && !parents.length) {
+      const unknown = {
+        ...fresh(),
+        name: "Progenitor desconocido",
+        placeholder: true,
+      };
+      add(unknown);
+      parent(unknown, base);
+      parent(unknown, p);
+    } else if (action === "Hijo" || action === "Hermano")
+      parents.forEach((a) => parent(a, p));
+  }
+  return { people, links, me: t.people.length ? t.me : p.id };
+}
