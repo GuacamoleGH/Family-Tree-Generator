@@ -12,6 +12,11 @@ export function errorText(error: unknown) {
     if (error.status === 429)
       return "Demasiados intentos. Espera un minuto y vuelve a probar.";
     if (!error.status) return "No hay conexión con el servidor.";
+    const field = error.response.data?.username;
+    if (field)
+      return field.code === "validation_not_unique"
+        ? "Ese nombre de usuario ya está en uso. Elige otro."
+        : "Usa de 3 a 30 caracteres y empieza por una letra o un número. Evita espacios y símbolos distintos de punto, guion y guion bajo.";
     if (error.status === 409)
       return "El árbol ha cambiado en otra sesión. Recarga antes de editar.";
     if (error.response.message?.startsWith("Árbol:"))

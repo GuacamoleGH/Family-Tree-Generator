@@ -11,6 +11,7 @@ import {
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
 import { pb, users, errorText } from "./api";
+import { UsernameSettings } from "./Username";
 import { Login } from "./Login";
 import { Workspace } from "./Workspace";
 function App() {
@@ -29,7 +30,7 @@ function App() {
   useEffect(() => {
     const stop = pb.authStore.onChange((_, record) => {
       setUser(record);
-      setAccount(false);
+      if (!record) setAccount(false);
     });
     if (pb.authStore.isValid)
       users
@@ -83,6 +84,7 @@ function App() {
           >
             <h2>Mi cuenta</h2>
             <p>{user.email}</p>
+            <UsernameSettings key={user.id} current={user.username || ""} />
             <button onClick={() => pb.authStore.clear()}>
               <LogOut />
               Cerrar sesión

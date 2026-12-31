@@ -1,19 +1,41 @@
 import { test, expect } from "@playwright/test";
-test("Registro, sesión y tema", async ({ page }) => {
+test("Registro, tema y acceso con correo o nombre de usuario", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByText("Crear cuenta")).toBeVisible();
   await page.screenshot({ path: ".tmp/login.png" });
   await page.getByText("Crear cuenta").click();
-  await page
-    .getByPlaceholder("tu@correo.com")
-    .fill(crypto.randomUUID() + "@example.com");
-  await page.getByPlaceholder("Mínimo 10 caracteres").fill(crypto.randomUUID());
+  const email = crypto.randomUUID() + "@example.com",
+    password = crypto.randomUUID();
+  await page.getByPlaceholder("tu@correo.com").fill(email);
+  await page.getByLabel("Nombre de usuario (opcional)").fill("Árbol_12");
+  await page.getByPlaceholder("Mínimo 10 caracteres").fill(password);
   await page.getByRole("button", { name: "Crear cuenta" }).click();
   await expect(page.getByLabel("Mi cuenta")).toBeVisible();
   await page.getByLabel("Cambiar tema").click();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByLabel("Mi cuenta").click();
+  const username = page.getByRole("textbox", { name: "Nombre de usuario" });
+  await expect(username).toHaveValue("árbol_12");
+  const login = async (identity: string) => {
+    await page.getByText("Cerrar sesión").click();
+    await page.getByPlaceholder("Tu correo o usuario").fill(identity);
+    await page.getByPlaceholder("Tu contraseña").fill(password);
+    await page.getByRole("button", { name: "Iniciar sesión" }).click();
+    await page.getByLabel("Mi cuenta").click();
+    await expect(page.getByText(email)).toBeVisible();
+  };
+  await login("ÁRBOL_12");
+  await username.fill("Rama.Sur");
+  await page.getByText("Guardar nombre de usuario").click();
+  await expect(page.getByRole("status")).toContainText("Nombre guardado");
+  await login("RAMA.SUR");
+  await expect(username).toHaveValue("rama.sur");
+  await login(email);
   await page.getByText("Cerrar sesión").click();
-  await expect(page.getByText("Crear cuenta")).toBeVisible();
+  await page.getByPlaceholder("Tu correo o usuario").fill("rama.sur");
+  await page.getByText("¿Has olvidado tu contraseña?").click();
+  await expect(page.getByPlaceholder("tu@correo.com")).toHaveValue("");
 });

@@ -87,7 +87,13 @@ try {
   const users = pb.collection("users"),
     email = "local@example.com",
     password = randomUUID();
-  await users.create({ email, password, passwordConfirm: password });
+  await users.create({
+    email,
+    username: "mi_usuario",
+    password,
+    passwordConfirm: password,
+  });
+  await assert.rejects(users.authWithPassword("mi_usuario", password));
   await assert.rejects(users.authWithPassword(email, password));
   await users.requestVerification(email);
   await users.confirmVerification(await token("verificar"));
@@ -97,6 +103,7 @@ try {
   const next = randomUUID();
   await users.confirmPasswordReset(await token("cambiar"), next, next);
   await assert.rejects(users.authWithPassword(email, password));
+  await users.authWithPassword("mi_usuario", next);
   await users.authWithPassword(email, next);
   console.log(
     "OK HTTPS obligatorio, panel bloqueado, verificación y recuperación por SMTP de prueba",

@@ -23,6 +23,12 @@ Ejecuta `node scripts/check.mjs` para probar permisos con cuentas ficticias. Par
 
 El instalador descarga PocketBase para Windows x64, Linux x64/ARM64 o macOS x64/ARM64 y verifica el SHA-256. Para parar el servidor local pulsa Ctrl+C. El desarrollo usa `pb_data` y los puertos 5173 y 8090. Usa el puerto 5173 en el navegador. El despliegue de Compose tiene un volumen independiente.
 
+## Acceso con correo o usuario
+
+El correo sigue siendo necesario para registrar la cuenta, verificarla y recuperar la contraseña. Puedes elegir un nombre de usuario al registrarte o añadirlo y cambiarlo en **Mi cuenta**. Admite de 3 a 30 caracteres, con letras del alfabeto español, números, puntos, guiones y guiones bajos. Debe empezar por letra o número y es único sin distinguir mayúsculas. Para entrar, escribe el nombre o tu correo y la misma contraseña.
+
+Las cuentas anteriores conservan el acceso por correo. Las de Google pueden seguir usando Google. Para entrar con un nombre de usuario también necesitan una contraseña, que se puede establecer desde **¿Has olvidado tu contraseña?** si el correo está configurado.
+
 ## Personas y privacidad
 
 Solo se exige el nombre. Añade o vincula familiares desde la ficha. Las sugerencias de apellidos se pueden editar. Las fechas conservan su precisión y admiten «hacia», «antes de» y «después de». Usa el selector de foto para recortar imágenes de hasta 10 MB. El servidor guarda archivos protegidos de hasta 2 MiB.

@@ -5,10 +5,13 @@ import {
   Eye,
   EyeOff,
   Mail,
+  UserRound,
   ShieldCheck,
 } from "lucide-react";
 import { config, users, errorText, pb } from "./api";
+import { UsernameField } from "./Username";
 const titles = {
+  resend: "Reenviar verificación",
   login: "Iniciar sesión",
   register: "Crear cuenta",
   recover: "Recuperar contraseña",
@@ -105,6 +108,8 @@ export function Login() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  const [username, setUsername] = useState("");
+  const [identity, setIdentity] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   useEffect(() => {
@@ -112,6 +117,9 @@ export function Login() {
   }, []);
   function change(next: keyof typeof titles, msg = "") {
     history.replaceState(null, "", location.pathname);
+    if (mode === "login")
+      setEmail(identity.includes("@") ? identity.trim() : "");
+    if (next === "login" && email) setIdentity(email.trim());
     setMode(next);
     setPassword("");
     setMessage(msg);
@@ -124,11 +132,23 @@ export function Login() {
     try {
       switch (mode) {
         case "login":
-          await users.authWithPassword(email.trim(), password);
+          const login = identity.trim();
+          await users.authWithPassword(
+            login.includes("@") ? login : login.toLowerCase(),
+            password,
+          );
+          break;
+        case "resend":
+          await users.requestVerification(email.trim());
+          change(
+            "login",
+            "Si la cuenta necesita verificación, recibirás un enlace por correo.",
+          );
           break;
         case "register":
           await users.create({
             email: email.trim(),
+            username: username.trim().toLowerCase(),
             password,
             passwordConfirm: password,
           });
@@ -157,7 +177,7 @@ export function Login() {
     } catch (err) {
       setMessage(
         mode === "login" && (err as { status: number }).status === 400
-          ? "Correo o contraseña incorrectos. Comprueba también la verificación de tu correo."
+          ? "Revisa el usuario o correo y la contraseña. Si recibiste un enlace de verificación, ábrelo antes de entrar."
           : errorText(err),
       );
     } finally {
@@ -179,7 +199,26 @@ export function Login() {
       </div>
       <form onSubmit={submit} className="login stack">
         <h2>{titles[mode]}</h2>
-        {mode !== "reset" && mode !== "verify" && (
+        {mode === "login" && (
+          <label>
+            Correo electrónico o nombre de usuario
+            <div className="field">
+              <UserRound />
+              <input
+                type="text"
+                required
+                name="identity"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Tu correo o usuario"
+                value={identity}
+                onChange={(e) => setIdentity(e.target.value)}
+              />
+            </div>
+          </label>
+        )}
+        {mode !== "login" && mode !== "reset" && mode !== "verify" && (
           <label>
             Correo electrónico
             <div className="field">
@@ -195,7 +234,10 @@ export function Login() {
             </div>
           </label>
         )}
-        {mode !== "recover" && mode !== "verify" && (
+        {mode === "register" && (
+          <UsernameField value={username} onChange={setUsername} optional />
+        )}
+        {mode !== "resend" && mode !== "recover" && mode !== "verify" && (
           <label>
             {mode === "reset" ? "Nueva contraseña" : "Contraseña"}
             <div className="field">
@@ -275,12 +317,7 @@ export function Login() {
           <button
             className="link"
             type="button"
-            onClick={() =>
-              users
-                .requestVerification(email.trim())
-                .then(() => setMessage("Revisa tu correo."))
-                .catch((e) => setMessage(errorText(e)))
-            }
+            onClick={() => change("resend")}
           >
             Reenviar verificación
           </button>

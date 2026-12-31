@@ -50,19 +50,22 @@ export async function seed(page: Page, t: Tree) {
   await page.request.post(api + "records", {
     data: { email, password, passwordConfirm: password },
   });
-  const response = await page.request.post(api + "auth-with-password", {
-    data: { identity: email, password },
-  });
+  await page.goto("/");
+  await page.getByPlaceholder("Tu correo o usuario").fill(email);
+  await page.getByPlaceholder("Tu contraseña").fill(password);
+  const auth = page.waitForResponse((r) =>
+    r.url().endsWith(api + "auth-with-password"),
+  );
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  const response = await auth;
+  await expect(page.getByText("Crear mi ficha")).toBeVisible();
   const { token } = await response.json();
   const saved = await page.request.put("/api/raices/tree", {
     data: { tree: t, revision: 0 },
     headers: { Authorization: token },
   });
   expect(saved.ok()).toBe(true);
-  await page.goto("/");
-  await page.getByPlaceholder("tu@correo.com").fill(email);
-  await page.getByPlaceholder("Tu contraseña").fill(password);
-  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await page.reload();
   await expect(page.locator(".card").first()).toBeVisible();
 }
 test("Ramas, zoom y búsqueda", async ({ page }) => {

@@ -43,6 +43,61 @@ await run({}, async () => {
   const id = await signup(a, "uno@example.com");
   const other = await signup(b, "dos@example.com");
   assert.notEqual(id, other);
+  const rename = (client, username) =>
+    client.send("/api/raices/username", {
+      method: "PUT",
+      body: { username, id: other, email: "ignorar@example.com" },
+    });
+  await assert.rejects(
+    rename(new PocketBase(url), "ajeno"),
+    (e) => e.status === 401,
+  );
+  const alias = await rename(a, "Mi.Rama-1");
+  assert.equal(alias.username, "mi.rama-1");
+  assert.equal(
+    (await a.collection("users").authWithPassword("MI.RAMA-1", password)).record
+      .id,
+    id,
+  );
+  assert.equal((await b.collection("users").getOne(other)).username, "");
+  await assert.rejects(
+    rename(b, "mi.rama-1"),
+    (e) =>
+      e.status === 400 &&
+      e.response.data?.username?.code === "validation_not_unique",
+  );
+  await assert.rejects(
+    rename(b, "correo@example.com"),
+    (e) => e.status === 400,
+  );
+  await assert.rejects(
+    b
+      .collection("users")
+      .create({
+        email: "tres@example.com",
+        username: "Mi.Rama-1",
+        password,
+        passwordConfirm: password,
+      }),
+    (e) => e.status === 400,
+  );
+  await rename(a, "Árbol_Ñ");
+  await assert.rejects(
+    a.collection("users").authWithPassword("mi.rama-1", password),
+  );
+  assert.equal(
+    (await a.collection("users").authWithPassword("árbol_ñ", password)).record
+      .id,
+    id,
+  );
+  assert.equal(
+    (await a.collection("users").authWithPassword("uno@example.com", password))
+      .record.id,
+    id,
+  );
+  console.log(
+    "OK usuario opcional, cambio propio, duplicados, correo y contraseña",
+  );
   const image = new Blob(
     [
       Buffer.from(
