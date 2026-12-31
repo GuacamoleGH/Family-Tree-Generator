@@ -27,6 +27,7 @@ import {
 import { Editor } from "./Editor";
 import { Avatar } from "./Photo";
 import "./work.css";
+import { kinship } from "./kinship";
 import { Chart } from "./Chart";
 type Panel = Action | "Ficha" | "Papelera" | "Importar";
 export function Workspace() {
@@ -39,6 +40,7 @@ export function Workspace() {
     [notice, N] = useState("");
   const [focus, F] = useState({ id: "" });
   const t = useMemo(() => active(tree), [tree]);
+  const labels = useMemo(() => kinship(t), [t]);
   const problems = useMemo(() => warnings(t), [t]);
   const base = t.people.find((p) => p.id === selected);
   const { near, byId } = family(t, selected);
@@ -195,12 +197,7 @@ export function Workspace() {
           </button>
         </section>
       ) : (
-        <Chart
-          t={t}
-          focus={focus}
-          show={show}
-          labels={new Map([[t.me, "Yo"]])}
-        />
+        <Chart t={t} focus={focus} show={show} labels={labels} />
       )}
       {panel && (
         <div
@@ -258,7 +255,7 @@ export function Workspace() {
                   <div className="row">
                     <Avatar p={base} />
                     <h2>{full(base)}</h2>
-                    {t.me === base.id && <small>Yo</small>}
+                    <p className="kin">{labels.get(base.id)}</p>
                   </div>
                   <p>
                     {

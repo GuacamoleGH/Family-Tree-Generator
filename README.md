@@ -19,3 +19,5 @@ Cada cuenta tiene un documento de árbol en SQLite. El servidor comprueba la pro
 ## Navegación
 
 Pulsa una ficha para abrir sus datos o marca una persona como «Yo». Busca por nombre o apellidos, arrastra para desplazarte y usa la rueda o dos dedos para acercar. Las flechas de cada ficha controlan ascendientes, descendientes, hermanos y parejas. Se reserva el espacio de las ramas ocultas. La línea rosa une parejas y las líneas discontinuas de filiación indican adopción.
+
+El parentesco se calcula respecto a «Yo» por distancia al antepasado común. Se comparan también las rutas por pareja y se elige la más corta. En un empate se prefiere la filiación. Si faltan conexiones se indica en la tarjeta.
