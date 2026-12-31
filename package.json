@@ -1,0 +1,37 @@
+{
+ "name": "arbol-familiar",
+ "private": true,
+ "version": "0.1.0",
+ "type": "module",
+ "scripts": {
+  "setup": "node scripts/setup.mjs",
+  "dev": "node scripts/dev.mjs",
+  "build": "tsc --noEmit && vite build",
+  "test": "vitest run",
+  "e2e": "node scripts/browser.mjs",
+  "format": "prettier --write src tests scripts pb_hooks pb_migrations"
+ },
+ "dependencies": {
+  "@fontsource-variable/inter": "^6.0.2",
+  "d3-selection": "^3.0.1",
+  "d3-zoom": "^3.0.1",
+  "fflate": "^0.8.4",
+  "jspdf": "^4.2.1",
+  "lucide-react": "^1.98.0",
+  "pocketbase": "^0.30.0",
+  "react": "^19.3.1",
+  "react-dom": "^19.3.1"
+ },
+ "devDependencies": {
+  "@playwright/test": "^1.66.1",
+  "@types/d3-selection": "^3.0.14",
+  "@types/d3-zoom": "^3.0.9",
+  "@types/node": "^26.6.12",
+  "@types/react": "^19.3.4",
+  "@types/react-dom": "^19.3.0",
+  "prettier": "^3.10.3",
+  "typescript": "^7.1.2",
+  "vite": "^8.4.6",
+  "vitest": "^5.1.2"
+ }
+}

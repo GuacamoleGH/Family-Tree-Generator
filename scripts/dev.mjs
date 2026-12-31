@@ -1,0 +1,10 @@
+import { backend } from "./server.mjs";
+import { existsSync } from "node:fs";
+import { createServer } from "vite";
+if (existsSync(".env")) process.loadEnvFile();
+const pb = backend("pb_data", 8090);
+process.on("exit", () => pb.kill());
+pb.on("exit", (code) => process.exit(code ?? 0));
+const server = await createServer();
+await server.listen();
+server.printUrls();
