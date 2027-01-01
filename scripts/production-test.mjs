@@ -176,7 +176,12 @@ async function run(registration, verify) {
 }
 const users = pb.collection("users");
 await run("true", async () => {
-  await users.create({ email, password, passwordConfirm: password });
+  await users.create({
+    username: "muestra",
+    email,
+    password,
+    passwordConfirm: password,
+  });
   await users.authWithPassword(email, password);
   const tree = {
     me: "uno",
@@ -200,6 +205,7 @@ await run("false", async () => {
   await assert.rejects(
     users.create({
       email: "otra@example.com",
+      username: "otra",
       password,
       passwordConfirm: password,
     }),

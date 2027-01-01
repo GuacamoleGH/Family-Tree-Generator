@@ -1,26 +1,27 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { errorText, pb, users } from "./api";
 
 export function UsernameField({
   value,
   onChange,
-  optional = false,
 }: {
   value: string;
   onChange: (value: string) => void;
-  optional?: boolean;
 }) {
+  const help = useId();
   return (
     <label>
-      {optional ? "Nombre de usuario (opcional)" : "Nombre de usuario"}
+      Nombre de usuario
       <div className="field">
         <input
           type="text"
           name="username"
+          aria-label="Nombre de usuario"
+          aria-describedby={help}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          required={!optional}
+          required
           minLength={3}
           maxLength={30}
           placeholder="Ej. ana.soto"
@@ -28,7 +29,7 @@ export function UsernameField({
           onChange={(e) => onChange(e.target.value)}
         />
       </div>
-      <span className="username-help">
+      <span id={help} className="username-help">
         De 3 a 30 caracteres. Empieza por letra o número. También puedes usar
         puntos, guiones y guiones bajos.
       </span>

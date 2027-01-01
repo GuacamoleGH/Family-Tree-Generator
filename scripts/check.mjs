@@ -36,10 +36,28 @@ const a = new PocketBase(url),
 const password = randomUUID();
 const signup = async (pb, email) => {
   const u = pb.collection("users");
-  await u.create({ email, password, passwordConfirm: password });
+  await u.create({
+    email,
+    username: email.split("@")[0],
+    password,
+    passwordConfirm: password,
+  });
   return (await u.authWithPassword(email, password)).record.id;
 };
 await run({}, async () => {
+  for (const username of [undefined, "   "]) {
+    await assert.rejects(
+      a
+        .collection("users")
+        .create({
+          email: "sinusuario@example.com",
+          username,
+          password,
+          passwordConfirm: password,
+        }),
+      (e) => e.status === 400,
+    );
+  }
   const id = await signup(a, "uno@example.com");
   const other = await signup(b, "dos@example.com");
   assert.notEqual(id, other);
@@ -59,7 +77,7 @@ await run({}, async () => {
       .id,
     id,
   );
-  assert.equal((await b.collection("users").getOne(other)).username, "");
+  assert.equal((await b.collection("users").getOne(other)).username, "dos");
   await assert.rejects(
     rename(b, "mi.rama-1"),
     (e) =>
@@ -94,7 +112,7 @@ await run({}, async () => {
     id,
   );
   console.log(
-    "OK usuario opcional, cambio propio, duplicados, correo y contraseña",
+    "OK usuario obligatorio, cambio propio, duplicados, correo y contraseña",
   );
   const image = new Blob(
     [

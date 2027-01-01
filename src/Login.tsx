@@ -223,7 +223,7 @@ export function Login() {
           </label>
         )}
         {mode === "register" && (
-          <UsernameField value={username} onChange={setUsername} optional />
+          <UsernameField value={username} onChange={setUsername} />
         )}
         {mode !== "resend" && mode !== "recover" && mode !== "verify" && (
           <label>

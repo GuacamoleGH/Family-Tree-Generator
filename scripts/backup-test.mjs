@@ -64,6 +64,7 @@ const bytes = Buffer.from(
 await run(dir, async (pb) => {
   const account = pb.collection("users");
   const user = await account.create({
+    username: "respaldo",
     email,
     password,
     passwordConfirm: password,

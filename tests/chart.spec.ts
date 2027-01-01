@@ -48,7 +48,12 @@ export async function seed(page: Page, t: Tree) {
     password = crypto.randomUUID();
   const api = "/api/collections/users/";
   await page.request.post(api + "records", {
-    data: { email, password, passwordConfirm: password },
+    data: {
+      email,
+      username: "test" + crypto.randomUUID().slice(0, 12),
+      password,
+      passwordConfirm: password,
+    },
   });
   await page.goto("/");
   await page.getByPlaceholder("Tu correo o usuario").fill(email);

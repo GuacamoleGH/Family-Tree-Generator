@@ -1,3 +1,11 @@
+// Solo los registros por contraseña. No bloquea cuentas antiguas ni OAuth.
+onRecordCreateRequest((e) => {
+  const name = e.requestInfo().body.username;
+  if (typeof name !== "string" || !name.trim())
+    throw new BadRequestError("Escribe tu nombre de usuario.");
+  return e.next();
+}, "users");
+
 onRecordValidate((e) => {
   e.record.set("username", e.record.getString("username").trim().toLowerCase());
   return e.next();

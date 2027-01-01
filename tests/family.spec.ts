@@ -8,6 +8,7 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   await page
     .getByPlaceholder("tu@correo.com")
     .fill(crypto.randomUUID() + "@example.com");
+  await page.getByLabel("Nombre de usuario", { exact: true }).fill("andrea");
   await page.getByPlaceholder("Mínimo 10 caracteres").fill(crypto.randomUUID());
   await btn("Crear cuenta").click();
   await btn("Crear mi ficha").click();

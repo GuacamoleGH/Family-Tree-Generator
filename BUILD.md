@@ -16,7 +16,7 @@ El instalador descarga PocketBase para Windows x64, Linux x64/ARM64 o macOS x64/
 
 ## Acceso con correo o usuario
 
-El correo sigue siendo necesario para registrar la cuenta, verificarla y recuperar la contraseña. Puedes elegir un nombre de usuario al registrarte o añadirlo y cambiarlo en **Mi cuenta**. Admite de 3 a 30 caracteres, con letras del alfabeto español, números, puntos, guiones y guiones bajos. Debe empezar por letra o número y es único sin distinguir mayúsculas. Para entrar, escribe el nombre o tu correo y la misma contraseña.
+El correo sigue siendo necesario para registrar la cuenta, verificarla y recuperar la contraseña. El nombre de usuario es obligatorio en los nuevos registros con contraseña. Las cuentas antiguas pueden añadirlo en **Mi cuenta**, donde también se puede cambiar. Admite de 3 a 30 caracteres, con letras del alfabeto español, números, puntos, guiones y guiones bajos. Debe empezar por letra o número y es único sin distinguir mayúsculas. Para entrar, escribe el nombre o tu correo y la misma contraseña.
 
 Las cuentas anteriores conservan el acceso por correo. Las de Google pueden seguir usando Google. Para entrar con un nombre de usuario también necesitan una contraseña, que se puede establecer desde **¿Has olvidado tu contraseña?** si el correo está configurado.
 
