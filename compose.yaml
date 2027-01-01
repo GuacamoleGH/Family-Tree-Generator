@@ -17,7 +17,7 @@ services:
     ports:
       - target: 8090
         published: "${RAICES_PORT:-8192}"
-        host_ip: "127.0.0.1"
+        host_ip: "${RAICES_BIND_IP:-127.0.0.1}"
         protocol: tcp
     environment:
       PRODUCTION: "true"

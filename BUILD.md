@@ -55,7 +55,8 @@ Las variables de la terminal pueden prevalecer sobre el archivo. Evita imprimir 
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Servidor sin esquema ni puerto. Puerto de 1 a 65535. Usuario y contraseña deben ir juntos, o ambos vacíos si usas un relé autorizado sin autenticación. Usa comillas simples en el archivo si el secreto contiene el signo de dólar. |
 | `SMTP_FROM`, `SMTP_TLS` | Dirección autorizada del remitente y TLS directo. Normalmente se usa `true` con 465 y `false` con 587 para STARTTLS según el proveedor. |
 | `PB_ENCRYPTION_KEY` | Genera 32 caracteres con `openssl rand -hex 16`. Es obligatoria en Compose. Protege la configuración de PocketBase. Las fotos y la base de datos requieren protección del disco y las copias. |
-| `RAICES_PORT`, `RAICES_VOLUME` | Puerto de bucle local del host y volumen persistente. Valores iniciales 8192 y `raices_data`. |
+| `RAICES_BIND_IP` | Dirección de escucha en el host. Si falta o está vacía, Compose usa `127.0.0.1`. |
+| `RAICES_PORT`, `RAICES_VOLUME` | Puerto del host y volumen persistente. Valores iniciales 8192 y `raices_data`. |
 | `TRUST_CLOUDFLARE` | Activa la IP real para el límite de intentos solo si todo el tráfico pasa exclusivamente por Cloudflare Tunnel. |
 | `BACKUP_KEEP` | Entero positivo de copias automáticas locales. Por defecto se conservan 14. |
 
@@ -80,12 +81,9 @@ Configura las seis opciones SMTP, la URL pública y `REQUIRE_VERIFICATION=true`.
 ### Preparación en Ubuntu
 
 1. Instala [Docker Engine y el complemento Compose para Ubuntu](https://docs.docker.com/engine/install/ubuntu/). Usa Engine 28 o posterior por el [aislamiento de los puertos publicados en localhost](https://docs.docker.com/engine/network/port-publishing/). Activa el arranque de Docker y evita que el PC se suspenda mientras quieras tener el servicio disponible. La construcción requiere acceso a la imagen oficial de Node 24 Alpine, npm y la descarga de PocketBase desde GitHub.
-2. Transfiere `raices-ubuntu.zip` y su archivo `.sha256` a una carpeta vacía del servidor. Comprueba el archivo antes de extraerlo. Si usas una copia de Git, asegúrate de que contiene esta revisión y entra en su raíz en lugar de extraer el ZIP.
+2. Entra en la raíz de tu copia de Git. Para una instalación nueva, clona primero el repositorio con `git clone https://github.com/GuacamoleGH/Family-Tree-Generator.git`.
 
 ```sh
-sha256sum -c raices-ubuntu.zip.sha256
-unzip raices-ubuntu.zip
-cd Family-Tree-Generator
 docker version
 docker compose version
 docker compose ls
@@ -127,6 +125,10 @@ La publicación prevista es `127.0.0.1:8192:8090`. El comando de consulta del pu
 7. Configura solo el nuevo subdominio. Verifica desde otra red que el certificado es válido y HTTP redirige a HTTPS. Crea y verifica las cuentas iniciales, vuelve a `REGISTRATION=false` y aplica el cambio con `docker compose up -d --force-recreate --wait raices`. Comprueba en una ventana privada que ya no hay registro y que las cuentas existentes siguen entrando. Comprueba el guardado de una ficha con foto después de reiniciar el servicio. No abras el puerto 8090 ni el 8192 en el router.
 
 La migración inicial utiliza una contraseña aleatoria interna de PocketBase para evitar el instalador web en una base nueva. La administración web y el acceso de superusuarios están bloqueados en producción. El reinicio `unless-stopped` actúa si el proceso termina. Un estado `unhealthy` requiere diagnóstico y por sí solo no reinicia el contenedor.
+
+### Proxy en otro equipo
+
+Si el proxy necesita acceder por la red privada, configura `RAICES_BIND_IP` en el archivo local `.env` con la IP privada del servidor. Mantén `compose.yaml` sin cambios para que Git pueda actualizarlo. Limita el acceso al puerto al proxy de confianza y evita publicar en todas las interfaces. Usa la IP elegida en las comprobaciones anteriores y en el destino del proxy. Elimina configuraciones duplicadas de puertos antes de cambiar de método.
 
 ### Cloudflare Tunnel recomendado
 

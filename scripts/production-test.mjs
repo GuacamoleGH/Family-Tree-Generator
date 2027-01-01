@@ -32,6 +32,7 @@ assert.equal(example.REGISTRATION, "false");
 assert.equal(example.REQUIRE_VERIFICATION, "true");
 assert.equal(example.APP_URL, "https://raices.guacamolegh.es");
 assert.equal(example.RAICES_PORT, "8192");
+assert.equal(example.RAICES_BIND_IP, "127.0.0.1");
 for (const name of [
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
