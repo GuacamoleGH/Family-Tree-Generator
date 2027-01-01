@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { decodeGed, importGed } from "./gedcom";
 import { type Tree, warnings, full } from "./model";
 import { errorText } from "./api";
@@ -12,6 +12,8 @@ export function Import({
   const [report, set] = useState<ReturnType<typeof importGed>>();
   const [error, E] = useState(""),
     [busy, B] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const [filename, setFilename] = useState("");
   const [reading, setReading] = useState(false);
   const [skip, S] = useState(false);
   const issues = report ? [...report.warnings, ...warnings(report.tree)] : [];
@@ -21,15 +23,27 @@ export function Import({
         Selecciona un GEDCOM 5.5.1 o 7. Las fichas se añadirán al árbol actual.
         Podrás deshacer la importación hasta el siguiente cambio.
       </p>
-      <label>
-        Archivo GEDCOM
+      <div className="row">
+        <button
+          type="button"
+          disabled={reading || busy}
+          onClick={() => picker.current?.click()}
+        >
+          Elegir archivo GEDCOM
+        </button>
+        {filename && <p>{filename}</p>}
         <input
+          hidden
+          ref={picker}
+          aria-label="Archivo GEDCOM"
           type="file"
           accept=".ged,.gedcom"
           disabled={reading || busy}
           onChange={async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
+            setFilename(file.name);
+            e.target.value = "";
             setReading(true);
             set(undefined);
             E("");
@@ -45,7 +59,7 @@ export function Import({
             }
           }}
         />
-      </label>
+      </div>
       {reading && <div role="status">Leyendo GEDCOM…</div>}
       {report && (
         <>

@@ -216,8 +216,14 @@ export function Chart({
   return (
     <div className="canvas">
       <div className="viewport" ref={ref} aria-label="Árbol familiar">
-        <div className="stage" ref={stage}>
-          <svg className="wires" width="1" height="1" fill="none">
+        <div className={view.k < 0.18 ? "stage overview" : "stage"} ref={stage}>
+          <svg
+            className="wires"
+            width="1"
+            height="1"
+            fill="none"
+            style={{ strokeWidth: Math.max(2, 0.9 / view.k) }}
+          >
             {partial.map((w) => (
               <path
                 key={w.key}
@@ -355,7 +361,7 @@ export function Chart({
         >
           <Minus />
         </button>
-        <small>{Math.round(view.k * 100)}%</small>
+        <small>{view.k < 0.01 ? "<1" : Math.round(view.k * 100)}%</small>
         <button
           className="icon"
           title="Acercar"

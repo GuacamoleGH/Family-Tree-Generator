@@ -169,9 +169,11 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
   }
   await page.getByRole("button", { name: "Importar / Exportar" }).click();
   await page.getByText("Importar GEDCOM").click();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({ name: "arbol.ged", mimeType: "text/plain", buffer: file });
+  const gedPicker = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Elegir archivo GEDCOM" }).click();
+  await (
+    await gedPicker
+  ).setFiles({ name: "arbol.ged", mimeType: "text/plain", buffer: file });
   await expect(page.getByText("Posibles duplicados (9)")).toBeVisible();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Importar GEDCOM" }).click();
@@ -190,4 +192,5 @@ test("Navegación real con mil fichas", async ({ page }) => {
   await expect(page.locator(".chosen strong")).toHaveText("p980");
   await page.getByLabel("Ajustar a pantalla").click();
   await expect(page.locator(".card")).toHaveCount(1000);
+  await expect(page.locator(".zoomBar small")).not.toHaveText("0%");
 });

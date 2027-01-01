@@ -42,14 +42,20 @@
 [data-theme="light"] .wires .couple {
   stroke: #b44c76;
 }
-.wires .lit:not(.couple) {
+.overview .card {
+  background: var(--sex);
+}
+.overview .mine .card {
+  background: var(--accent);
+}
+.stage:not(.overview) .wires .lit:not(.couple) {
   stroke: var(--selection);
   stroke-width: 3;
 }
 .wires .lit circle {
   fill: var(--selection);
 }
-.wires .lit.couple {
+.stage:not(.overview) .wires .lit.couple {
   stroke-width: 3;
 }
 .card {
