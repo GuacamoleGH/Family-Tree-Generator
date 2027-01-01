@@ -41,7 +41,5 @@ routerAdd("GET", "/api/raices/config", (e) =>
   e.json(200, {
     register: $os.getenv("REGISTRATION") !== "false",
     verify: $os.getenv("REQUIRE_VERIFICATION") === "true",
-    google:
-      !!$os.getenv("GOOGLE_CLIENT_ID") && !!$os.getenv("GOOGLE_CLIENT_SECRET"),
   }),
 );

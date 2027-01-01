@@ -1,4 +1,4 @@
-// Solo los registros por contraseña. No bloquea cuentas antiguas ni OAuth.
+// Solo los registros por contraseña. No bloquea cuentas antiguas.
 onRecordCreateRequest((e) => {
   const name = e.requestInfo().body.username;
   if (typeof name !== "string" || !name.trim())

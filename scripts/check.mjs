@@ -10,8 +10,6 @@ const env = {
   REGISTRATION: "true",
   REQUIRE_VERIFICATION: "false",
   SMTP_HOST: "",
-  GOOGLE_CLIENT_ID: "",
-  GOOGLE_CLIENT_SECRET: "",
 };
 async function run(options, check) {
   const server = backend(dir, 8123, { ...env, ...options });
@@ -211,16 +209,11 @@ await run({}, async () => {
 await run(
   {
     REGISTRATION: "false",
-    GOOGLE_CLIENT_ID: "fake",
-    GOOGLE_CLIENT_SECRET: randomUUID(),
   },
   async () => {
     await assert.rejects(signup(a, "tres@example.com"));
     const u = b.collection("users");
-    assert.equal(
-      (await u.listAuthMethods()).oauth2.providers[0].name,
-      "google",
-    );
+    assert.deepEqual((await u.listAuthMethods()).oauth2.providers, []);
     await u.authWithPassword("dos@example.com", password);
     let limited = false;
     for (let i = 0; i < 10; i++) {
@@ -231,7 +224,7 @@ await run(
       }
     }
     assert(limited, "No se ha aplicado el límite de intentos");
-    console.log("OK registro cerrado, proveedor y límite de acceso");
+    console.log("OK registro cerrado, solo contraseña y límite de acceso");
   },
 );
 await run({ REQUIRE_VERIFICATION: "true" }, async () => {

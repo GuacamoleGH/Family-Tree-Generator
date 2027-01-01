@@ -24,8 +24,6 @@ services:
       APP_URL: "${APP_URL:?Configura APP_URL en .env}"
       REGISTRATION: "${REGISTRATION-false}"
       REQUIRE_VERIFICATION: "${REQUIRE_VERIFICATION-true}"
-      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
-      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
       SMTP_HOST: "${SMTP_HOST:-}"
       SMTP_PORT: "${SMTP_PORT-587}"
       SMTP_TLS: "${SMTP_TLS-false}"

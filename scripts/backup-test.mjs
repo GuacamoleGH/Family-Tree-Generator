@@ -16,8 +16,6 @@ const env = {
   REGISTRATION: "true",
   REQUIRE_VERIFICATION: "false",
   SMTP_HOST: "",
-  GOOGLE_CLIENT_ID: "",
-  GOOGLE_CLIENT_SECRET: "",
 };
 const password = randomUUID(),
   adminPass = randomUUID();

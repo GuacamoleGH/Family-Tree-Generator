@@ -26,8 +26,8 @@ test("Registro, tema y acceso con correo o nombre de usuario", async ({
   await expect(username).toHaveValue("árbol_12");
   const login = async (identity: string) => {
     await page.getByText("Cerrar sesión").click();
-    await page.getByPlaceholder("Tu correo o usuario").fill(identity);
-    await page.getByPlaceholder("Tu contraseña").fill(password);
+    await page.getByLabel("Correo o nombre de usuario").fill(identity);
+    await page.locator('input[autocomplete="current-password"]').fill(password);
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
     await page.getByLabel("Mi cuenta").click();
     await expect(page.getByText(email)).toBeVisible();
@@ -66,7 +66,7 @@ test("Registro, tema y acceso con correo o nombre de usuario", async ({
   await expect(page.locator(".card strong")).toHaveText("Elena");
   await page.getByLabel("Mi cuenta").click();
   await page.getByText("Cerrar sesión").click();
-  await page.getByPlaceholder("Tu correo o usuario").fill("rama.sur");
+  await page.getByLabel("Correo o nombre de usuario").fill("rama.sur");
   await page.getByText("¿Has olvidado tu contraseña?").click();
   await expect(page.getByPlaceholder("tu@correo.com")).toHaveValue("");
 });

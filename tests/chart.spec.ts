@@ -56,8 +56,8 @@ export async function seed(page: Page, t: Tree) {
     },
   });
   await page.goto("/");
-  await page.getByPlaceholder("Tu correo o usuario").fill(email);
-  await page.getByPlaceholder("Tu contraseña").fill(password);
+  await page.getByLabel("Correo o nombre de usuario").fill(email);
+  await page.locator('input[autocomplete="current-password"]').fill(password);
   const auth = page.waitForResponse((r) =>
     r.url().endsWith(api + "auth-with-password"),
   );

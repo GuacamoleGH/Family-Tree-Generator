@@ -52,21 +52,17 @@ export function configurationErrors(env) {
       "RAICES_VOLUME debe ser un nombre de volumen Docker, sin rutas ni espacios.",
     );
   for (const [a, b] of [
-    ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
     ["SMTP_USER", "SMTP_PASSWORD"],
   ]) {
     if ((value(a) || value(b)) && (!present(a) || !present(b)))
       issues.push("Configura " + a + " y " + b + " conjuntamente.");
   }
   for (const key of [
-    "GOOGLE_CLIENT_ID",
-    "GOOGLE_CLIENT_SECRET",
     "SMTP_USER",
     "SMTP_PASSWORD",
   ]) {
     if (
-      /[\r\n\0]/.test(value(key)) ||
-      (key.startsWith("GOOGLE_") && /\s/.test(value(key)))
+      /[\r\n\0]/.test(value(key))
     )
       issues.push("Formato no válido en " + key + ".");
   }

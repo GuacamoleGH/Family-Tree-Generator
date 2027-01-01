@@ -10,7 +10,7 @@ Con una versión actualizada de Node 24, ejecuta `npm ci`, `npm run setup` y `np
 
 ## Verificación
 
-Ejecuta `node scripts/check.mjs` para probar permisos con cuentas ficticias. Para la interfaz usa `npm run build` y `npm run e2e` con Chrome instalado. Las pruebas usan bases temporales en `.tmp`. La comprobación completa se lanza con `npm run verify`. Incluye verificación de correo y cambio de contraseña con SMTP local, recuperación de una copia, permisos, pruebas unitarias y navegación en Chrome con un árbol ficticio de 1.000 personas. También comprueba la configuración y arranca PocketBase con una copia aislada de los archivos de producción. Simula las cabeceras HTTPS del proxy, reinicia el servicio, comprueba los datos y descarga un ZIP grande. No ejecuta Docker ni se conecta a Google. Deja libres los puertos de prueba 8123, 8125, 8126, 8137 y 8139.
+Ejecuta `node scripts/check.mjs` para probar permisos con cuentas ficticias. Para la interfaz usa `npm run build` y `npm run e2e` con Chrome instalado. Las pruebas usan bases temporales en `.tmp`. La comprobación completa se lanza con `npm run verify`. Incluye verificación de correo y cambio de contraseña con SMTP local, recuperación de una copia, permisos, pruebas unitarias y navegación en Chrome con un árbol ficticio de 1.000 personas. También comprueba la configuración y arranca PocketBase con una copia aislada de los archivos de producción. Simula las cabeceras HTTPS del proxy, reinicia el servicio, comprueba los datos y descarga un ZIP grande. No ejecuta Docker. Deja libres los puertos de prueba 8123, 8125, 8126, 8137 y 8139.
 
 El instalador descarga PocketBase para Windows x64, Linux x64/ARM64 o macOS x64/ARM64 y verifica el SHA-256. Para parar el servidor local pulsa Ctrl+C. El desarrollo usa `pb_data` y los puertos 5173 y 8090. Usa el puerto 5173 en el navegador. El despliegue de Compose tiene un volumen independiente.
 
@@ -18,7 +18,7 @@ El instalador descarga PocketBase para Windows x64, Linux x64/ARM64 o macOS x64/
 
 El correo sigue siendo necesario para registrar la cuenta, verificarla y recuperar la contraseña. El nombre de usuario es obligatorio en los nuevos registros con contraseña. Las cuentas antiguas pueden añadirlo en **Mi cuenta**, donde también se puede cambiar. Admite de 3 a 30 caracteres, con letras del alfabeto español, números, puntos, guiones y guiones bajos. Debe empezar por letra o número y es único sin distinguir mayúsculas. Para entrar, escribe el nombre o tu correo y la misma contraseña.
 
-Las cuentas anteriores conservan el acceso por correo. Las de Google pueden seguir usando Google. Para entrar con un nombre de usuario también necesitan una contraseña, que se puede establecer desde **¿Has olvidado tu contraseña?** si el correo está configurado.
+Las cuentas anteriores conservan el acceso por correo. Para entrar con un nombre de usuario también necesitan una contraseña, que se puede establecer desde **¿Has olvidado tu contraseña?** si el correo está configurado.
 
 ## Personas y privacidad
 
@@ -49,9 +49,8 @@ Las variables de la terminal pueden prevalecer sobre el archivo. Evita imprimir 
 | Variable | Uso |
 | --- | --- |
 | `APP_URL` | Origen de la web. En producción usa HTTPS sin barra al final, por ejemplo `https://raices.guacamolegh.es`. |
-| `REGISTRATION` | `true` permite nuevas altas. Pon `false` después de crear las cuentas deseadas. También impide altas mediante Google. |
+| `REGISTRATION` | `true` permite nuevas altas. Pon `false` después de crear las cuentas deseadas. |
 | `REQUIRE_VERIFICATION` | En producción usa `true` con SMTP operativo. Comprueba los correos de las cuentas existentes antes de activarlo. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Ambas vacías desactivan Google. Se utilizan en el servidor. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Servidor sin esquema ni puerto. Puerto de 1 a 65535. Usuario y contraseña deben ir juntos, o ambos vacíos si usas un relé autorizado sin autenticación. Usa comillas simples en el archivo si el secreto contiene el signo de dólar. |
 | `SMTP_FROM`, `SMTP_TLS` | Dirección autorizada del remitente y TLS directo. Normalmente se usa `true` con 465 y `false` con 587 para STARTTLS según el proveedor. |
 | `PB_ENCRYPTION_KEY` | Genera 32 caracteres con `openssl rand -hex 16`. Es obligatoria en Compose. Protege la configuración de PocketBase. Las fotos y la base de datos requieren protección del disco y las copias. |
@@ -59,18 +58,6 @@ Las variables de la terminal pueden prevalecer sobre el archivo. Evita imprimir 
 | `RAICES_PORT`, `RAICES_VOLUME` | Puerto del host y volumen persistente. Valores iniciales 8192 y `raices_data`. |
 | `TRUST_CLOUDFLARE` | Activa la IP real para el límite de intentos solo si todo el tráfico pasa exclusivamente por Cloudflare Tunnel. |
 | `BACKUP_KEEP` | Entero positivo de copias automáticas locales. Por defecto se conservan 14. |
-
-### Acceso con Google
-
-1. En [Google Cloud Console](https://console.cloud.google.com/) selecciona o crea un proyecto.
-2. En **Google Auth Platform** configura la marca, el correo de asistencia y la audiencia. Añade usuarios de prueba si la aplicación está en pruebas.
-3. En **Clientes**, crea un cliente OAuth del tipo **Aplicación web**. Usa los permisos básicos de identidad, perfil y correo.
-4. Registra el origen autorizado de JavaScript, por ejemplo `https://raices.guacamolegh.es`. Para desarrollo añade `http://127.0.0.1:5173`.
-5. Añade como URI de redirección exacta `https://raices.guacamolegh.es/api/oauth2-redirect`, sustituyendo el dominio. Para desarrollo añade `http://127.0.0.1:5173/api/oauth2-redirect`. Vite reenvía la petición a PocketBase.
-6. Guarda los dos valores del cliente en `.env` para producción o `.env.development.local` para desarrollo. Reinicia el servidor o ejecuta `docker compose up -d --force-recreate raices`. Abre la web y pulsa **Continuar con Google**. Si usas un proxy, deja pasar la conexión en tiempo real de PocketBase.
-7. Comprueba el acceso de prueba y publica la pantalla de consentimiento para la audiencia elegida cuando corresponda.
-
-Consulta las guías de [Google OAuth](https://developers.google.com/identity/protocols/oauth2/web-server) y [PocketBase](https://pocketbase.io/docs/authentication/).
 
 ### Correo
 
@@ -100,7 +87,7 @@ chmod 600 .env
 nano .env
 ```
 
-4. Guarda una clave propia de 32 caracteres alfanuméricos en `PB_ENCRYPTION_KEY`. Puedes crearla con `openssl rand -hex 16` en una terminal privada. Completa SMTP y conserva `REQUIRE_VERIFICATION=true`. Para crear la primera cuenta, cambia temporalmente a `REGISTRATION=true` **solo cuando el acceso esté restringido a las personas invitadas**. Configura Google si lo deseas. La dirección prevista es `https://raices.guacamolegh.es`.
+4. Guarda una clave propia de 32 caracteres alfanuméricos en `PB_ENCRYPTION_KEY`. Puedes crearla con `openssl rand -hex 16` en una terminal privada. Completa SMTP y conserva `REQUIRE_VERIFICATION=true`. Para crear la primera cuenta, cambia temporalmente a `REGISTRATION=true` **solo cuando el acceso esté restringido a las personas invitadas**. La dirección prevista es `https://raices.guacamolegh.es`.
 5. Valida Compose y construye la imagen. La comprobación previa usa el usuario del contenedor y comprueba la configuración y el volumen sin iniciar PocketBase. Si falla, corrige el error antes de continuar.
 
 ```sh

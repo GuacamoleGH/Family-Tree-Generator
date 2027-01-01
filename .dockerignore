@@ -11,6 +11,7 @@ src/**
 !src/*.ts
 !src/*.tsx
 !src/*.css
+!src/*.svg
 !scripts/
 scripts/**
 !scripts/setup.mjs

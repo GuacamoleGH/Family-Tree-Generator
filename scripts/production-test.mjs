@@ -34,8 +34,6 @@ assert.equal(example.APP_URL, "https://raices.guacamolegh.es");
 assert.equal(example.RAICES_PORT, "8192");
 assert.equal(example.RAICES_BIND_IP, "127.0.0.1");
 for (const name of [
-  "GOOGLE_CLIENT_ID",
-  "GOOGLE_CLIENT_SECRET",
   "PB_ENCRYPTION_KEY",
   "SMTP_PASSWORD",
   "SMTP_USER",
@@ -56,8 +54,6 @@ const invalid = {
   REQUIRE_VERIFICATION: ["1", "yes", ""],
   SMTP_TLS: ["FALSE", "on"],
   TRUST_CLOUDFLARE: ["0", "True"],
-  GOOGLE_CLIENT_ID: ["incompleto"],
-  GOOGLE_CLIENT_SECRET: [randomUUID()],
   SMTP_HOST: ["", "https://example.com", "localhost:25"],
   SMTP_PORT: ["0", "1e3", "65536", "1.5"],
   SMTP_FROM: ["", "nombre", "a@b@c"],
@@ -227,8 +223,8 @@ await run("false", async () => {
       home.headers()["content-security-policy"],
       /worker-src 'self' blob:/,
     );
-    await page.getByPlaceholder("Tu correo o usuario").fill(email);
-    await page.getByPlaceholder("Tu contraseña").fill(password);
+    await page.getByLabel("Correo o nombre de usuario").fill(email);
+    await page.locator('input[autocomplete="current-password"]').fill(password);
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
     await page.getByRole("button", { name: "Importar / Exportar" }).click();
     const file = page.waitForEvent("download");

@@ -8,7 +8,7 @@ migrate((app) => {
       pattern: "^[a-z0-9áéíóúüñ][a-z0-9áéíóúüñ._-]*$",
     }),
   );
-  // Las cuentas anteriores y las de Google pueden quedarse sin alias.
+  // Las cuentas anteriores pueden quedarse sin alias.
   users.addIndex(
     "idx_users_username",
     true,

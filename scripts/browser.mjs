@@ -4,8 +4,6 @@ const server = backend(".tmp/ui-" + crypto.randomUUID(), 8137, {
   REGISTRATION: "true",
   REQUIRE_VERIFICATION: "false",
   APP_URL: "http://127.0.0.1:8137",
-  GOOGLE_CLIENT_ID: "",
-  GOOGLE_CLIENT_SECRET: "",
   SMTP_HOST: "",
 });
 process.on("exit", () => server.kill());

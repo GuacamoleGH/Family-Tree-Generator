@@ -200,7 +200,6 @@ export function Login() {
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder="Tu correo o usuario"
                 value={identity}
                 onChange={(e) => setIdentity(e.target.value)}
               />
@@ -233,7 +232,7 @@ export function Login() {
                 required
                 type={show ? "text" : "password"}
                 placeholder={
-                  mode === "login" ? "Tu contraseña" : "Mínimo 10 caracteres"
+                  mode === "login" ? undefined : "Mínimo 10 caracteres"
                 }
                 minLength={mode === "login" ? 1 : 10}
                 autoComplete={
@@ -266,18 +265,7 @@ export function Login() {
         <button disabled={busy} className="primary">
           {busy ? "Un momento…" : titles[mode]}
         </button>
-        {mode === "login" && cfg?.google && (
-          <button
-            type="button"
-            onClick={() =>
-              users
-                .authWithOAuth2({ provider: "google" })
-                .catch((err) => setMessage(errorText(err)))
-            }
-          >
-            Continuar con Google
-          </button>
-        )}
+
         {mode === "login" ? (
           cfg?.register && (
             <p>
@@ -309,7 +297,7 @@ export function Login() {
             Reenviar verificación
           </button>
         )}
-        <small>Solo tú puedes ver tu árbol</small>
+        <small>Tu árbol es privado</small>
       </form>
     </main>
   );

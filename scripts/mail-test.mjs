@@ -48,8 +48,6 @@ const env = {
   REQUIRE_VERIFICATION: "true",
   PRODUCTION: "true",
   APP_URL: "https://arbol.example.com",
-  GOOGLE_CLIENT_ID: "",
-  GOOGLE_CLIENT_SECRET: "",
 };
 const server = backend(".tmp/mail-" + randomUUID(), 8125, env);
 const url = "http://127.0.0.1:8125";

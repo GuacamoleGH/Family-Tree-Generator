@@ -5,7 +5,6 @@ export const users = pb.collection("users");
 export const config: Promise<{
   register: boolean;
   verify: boolean;
-  google: boolean;
 }> = pb.send("/api/raices/config", {});
 export function errorText(error: unknown) {
   if (error instanceof ClientResponseError) {
