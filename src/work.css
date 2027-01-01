@@ -1,19 +1,50 @@
+.workspace {
+  height: calc(100dvh - var(--header));
+  display: flex;
+  flex-direction: column;
+}
+.workspace > .center {
+  min-height: 0;
+  flex: 1;
+}
 .tools {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 3vw;
+  gap: 6px;
+  padding: 6px 22px;
   background: var(--base);
   border-bottom: 1px solid var(--line);
   position: relative;
   z-index: 3;
 }
 .search {
-  width: min(360px, 34vw);
+  width: min(340px, 32vw);
+  margin-right: 8px;
   position: relative;
 }
 .search .field {
+  min-height: 40px;
+}
+.tools .dropdown {
+  width: 222px;
+  left: auto;
+  right: -60px;
+  max-height: calc(100dvh - 135px);
+}
+.dropdown h3 {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 550;
+  padding: 12px 14px 2px;
+  border-top: 1px solid var(--line);
+}
+.tools .results button,
+.tools .dropdown button {
   min-height: 44px;
+}
+.results button small {
+  margin-left: auto;
+  white-space: nowrap;
 }
 .results,
 .dropdown {
@@ -47,24 +78,91 @@
 .panel {
   margin-left: auto;
   background: var(--base);
-  padding: 0 24px 32px;
+  padding: 0 24px 16px;
   width: min(460px, 100vw);
-  height: 100dvh;
+  height: 100%;
+  min-height: 0;
   overflow: auto;
-  box-shadow: var(--shadow);
+  overscroll-behavior: contain;
+  scroll-padding: 68px 0 84px;
   border-left: 1px solid var(--line);
 }
 .panel > .row:first-child {
   position: sticky;
   top: 0;
   background: var(--base);
-  padding: 16px 0;
+  padding: 8px 0;
   z-index: 2;
-  margin-bottom: 8px;
   border-bottom: 1px solid var(--line);
+}
+.panel > * {
+  flex-shrink: 0;
+}
+.panel h2 {
+  font-size: 1.32rem;
+}
+.panel h3 {
+  font-size: 1rem;
+}
+.panel .row,
+label.row {
+  flex-direction: row;
 }
 .panel .row {
   flex-wrap: wrap;
+}
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profile h2 {
+  font-size: 1.45rem;
+}
+.relative {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.relative .link {
+  justify-content: start;
+  text-align: left;
+  color: var(--fg);
+}
+.relative .danger {
+  border-color: transparent;
+  padding: 6px;
+}
+.panel form {
+  flex-grow: 1;
+}
+.saveBar {
+  position: sticky;
+  bottom: -1px;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+  background: var(--base);
+  margin-top: auto;
+}
+.saveBar button {
+  width: 100%;
+}
+.saveBar [role="alert"] {
+  color: var(--danger);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+  max-height: 20dvh;
+  overflow: auto;
+}
+.panel:has(.saveBar) {
+  padding-bottom: 0;
+}
+.panel[aria-busy="true"],
+.panel [aria-busy="true"] {
+  pointer-events: none;
+}
+.panel summary {
+  cursor: pointer;
+  padding: 6px 0;
 }
 .panel p {
   white-space: pre-wrap;
@@ -81,8 +179,10 @@
   justify-content: end;
 }
 fieldset {
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  min-inline-size: 0;
+  padding: 8px 0;
+  border: none;
+  overflow-wrap: anywhere;
 }
 input[type="checkbox"] {
   width: 18px;
@@ -129,24 +229,29 @@ input[type="checkbox"] {
 }
 .empty {
   max-width: 440px;
-  margin: 12vh auto;
+  margin: auto;
   text-align: center;
   align-items: center;
   padding: 24px;
 }
-.empty > svg {
-  color: var(--accent);
+.empty h2 {
+  font-size: 1.35rem;
 }
-.personlist {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 28px;
+.feedback {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 76px;
+  border: 1px solid var(--line);
+  background: var(--base);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 22;
 }
 .notice {
   max-width: 90vw;
   position: fixed;
-  bottom: 15px;
+  bottom: 76px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
@@ -160,20 +265,22 @@ input[type="checkbox"] {
 }
 @media (max-width: 680px) {
   .panel {
-    padding: 0 16px 28px;
+    padding: 0 16px 16px;
   }
   .tools {
-    padding: 8px;
-    gap: 5px;
+    padding: 4px 8px 8px;
+    gap: 2px;
   }
   .tools .wide {
     display: none;
   }
   .tools .primary {
-    padding: 10px;
+    padding: 0;
+    width: 44px;
   }
   .search {
     flex: 1;
+    margin-right: 0;
     min-width: 0;
   }
   .search .field {
@@ -182,7 +289,17 @@ input[type="checkbox"] {
   }
   .results {
     right: auto;
-    width: 80vw;
+    width: min(400px, calc(100vw - 16px));
+  }
+  .search input {
+    font-size: 16px;
+  }
+  .search .field:focus-within > svg,
+  .search .field:has(button) > svg {
+    display: none;
+  }
+  .tools .dropdown {
+    right: -86px;
   }
   .tools .spacer {
     display: none;

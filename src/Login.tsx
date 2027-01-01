@@ -1,13 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  ArrowRight,
-  LockKeyhole,
-  Eye,
-  EyeOff,
-  Mail,
-  UserRound,
-  ShieldCheck,
-} from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { config, users, errorText, pb } from "./api";
 import { UsernameField } from "./Username";
 const titles = {
@@ -187,23 +179,20 @@ export function Login() {
   return (
     <main className="welcome">
       <div className="intro">
-        <h1>
-          Tu historia,
-          <br />
-          <em>rama a rama.</em>
-        </h1>
-        <p>
-          Construye tu árbol familiar y guarda los recuerdos de cada generación.
-        </p>
         <Family />
       </div>
       <form onSubmit={submit} className="login stack">
-        <h2>{titles[mode]}</h2>
+        <h1>
+          {mode === "login"
+            ? "Acceso"
+            : mode === "register"
+              ? "Nueva cuenta"
+              : titles[mode]}
+        </h1>
         {mode === "login" && (
           <label>
-            Correo electrónico o nombre de usuario
+            Correo o nombre de usuario
             <div className="field">
-              <UserRound />
               <input
                 type="text"
                 required
@@ -222,7 +211,6 @@ export function Login() {
           <label>
             Correo electrónico
             <div className="field">
-              <Mail />
               <input
                 autoComplete="email"
                 placeholder="tu@correo.com"
@@ -241,7 +229,6 @@ export function Login() {
           <label>
             {mode === "reset" ? "Nueva contraseña" : "Contraseña"}
             <div className="field">
-              <LockKeyhole />
               <input
                 required
                 type={show ? "text" : "password"}
@@ -277,7 +264,7 @@ export function Login() {
         )}
         {message && <div role="status">{message}</div>}
         <button disabled={busy} className="primary">
-          {titles[mode]} <ArrowRight />
+          {busy ? "Un momento…" : titles[mode]}
         </button>
         {mode === "login" && cfg?.google && (
           <button
@@ -322,9 +309,7 @@ export function Login() {
             Reenviar verificación
           </button>
         )}
-        <small>
-          <ShieldCheck size={16} /> Solo tú puedes ver tu árbol
-        </small>
+        <small>Solo tú puedes ver tu árbol</small>
       </form>
     </main>
   );

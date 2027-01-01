@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+test.use({ hasTouch: true, isMobile: true });
 test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
@@ -11,19 +12,51 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   await btn("Crear cuenta").click();
   await btn("Crear mi ficha").click();
   await page.getByLabel("Nombre *").fill("Andrea");
+  await page.getByLabel("Nacimiento", { exact: true }).fill("31/02/1990");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Añadir persona" })
+    .click();
+  await expect(page.getByRole("alert")).toContainText("Revisa las fechas");
+  await page.getByLabel("Nacimiento", { exact: true }).fill("1990");
   await page.getByLabel("Primer apellido").fill("Vega");
   await page.getByLabel("Segundo apellido").fill("Soto");
-  await btn("Guardar persona").click();
+  await page.getByLabel("Sexo").selectOption("F");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Añadir persona" })
+    .click();
   await page.getByText("Andrea Vega Soto", { exact: true }).first().click();
-  await btn("Madre").click();
+  await btn("Añadir madre").click();
   await expect(page.getByLabel("Primer apellido")).toHaveValue("Soto");
   await page.getByLabel("Nombre *").fill("Ana");
-  await btn("Guardar persona").click();
+  await btn("Añadir madre").click();
   await page.getByText("Ana Soto", { exact: true }).first().click();
   await btn("Editar").click();
+  await expect(page.getByLabel("Defunción", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Estado").selectOption("dead");
+  await page.getByLabel("Defunción", { exact: true }).fill("2020");
+  await page.getByLabel("Estado").selectOption("alive");
+  await expect(page.getByLabel("Defunción", { exact: true })).toHaveCount(0);
   await page.getByLabel("Notas").fill("Ficha ficticia");
-  await btn("Guardar persona").click();
+  await page.setViewportSize({ width: 360, height: 390 });
+  await expect(page.getByLabel("Notas")).toBeInViewport({ ratio: 0.98 });
+  await expect(btn("Guardar cambios")).toBeInViewport({ ratio: 0.98 });
+  await expect
+    .poll(async () =>
+      page.getByLabel("Notas").evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const save = document
+          .querySelector(".saveBar")!
+          .getBoundingClientRect();
+        return rect.bottom <= save.top && save.bottom <= innerHeight + 1;
+      }),
+    )
+    .toBe(true);
+  await btn("Guardar cambios").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Cambios guardados");
+  await page.setViewportSize({ width: 360, height: 740 });
   await page.reload();
   await page.getByText("Ana Soto", { exact: true }).first().click();
   await expect(page.getByText("Ficha ficticia")).toBeVisible();
@@ -39,4 +72,59 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     360,
   );
+
+  await test.step("Menú, zoom con dos dedos y edición de apellidos sugeridos", async () => {
+    const session = await page.context().newCDPSession(page);
+    for (const width of [1440, 1024, 768, 390, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.getByLabel("Archivos").tap();
+      await expect(page.locator(".dropdown")).toBeInViewport({ ratio: 0.99 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+      await page.getByLabel("Archivos").tap();
+    }
+    const percent = async () =>
+      parseInt(await page.locator(".zoomBar small").innerText());
+    const start = await percent();
+    const points = (r: number) => [
+      { x: 180 - r, y: 530, id: 1 },
+      { x: 180 + r, y: 530, id: 2 },
+    ];
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: points(55),
+    });
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: points(85),
+    });
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect.poll(percent).toBeGreaterThan(start);
+    await page.getByLabel("Volver a mí").tap();
+    await page.locator(".mine .card").tap();
+    const child = page.getByRole("button", {
+      name: "Añadir hijo",
+      exact: true,
+    });
+    await child.tap();
+    await expect(page.getByLabel("Segundo apellido")).toHaveValue("Vega");
+    await page.getByLabel("Segundo apellido").fill("del Valle");
+    await page.getByLabel("Nombre *").fill("Leo");
+    let saves = 0;
+    await page.route("**/api/raices/tree", async (route) => {
+      saves++;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await route.continue();
+    });
+    await child.tap();
+    await expect(
+      page.getByRole("button", { name: "Guardando…" }),
+    ).toBeDisabled();
+    await expect(page.locator(".chosen strong")).toHaveText("Leo del Valle");
+    expect(saves).toBe(1);
+  });
 });

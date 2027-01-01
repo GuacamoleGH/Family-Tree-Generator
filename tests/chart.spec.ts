@@ -69,13 +69,36 @@ export async function seed(page: Page, t: Tree) {
   await expect(page.locator(".card").first()).toBeVisible();
 }
 test("Ramas, zoom y búsqueda", async ({ page }) => {
-  await seed(page, demo());
+  const family = demo();
+  family.people[5].name = "María Laura";
+  family.people[5].first = "de la Fuente";
+  family.people[5].second = "Fernández de Córdoba";
+  await seed(page, family);
+  const name = page.locator(".card strong").filter({ hasText: "María Laura" });
+  expect(await name.evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(
+    true,
+  );
+  await name.click();
+  await expect(page.locator(".chosen strong")).toContainText("María Laura");
+  await expect(page.locator(".mine strong")).toHaveText("Inés López");
+  await page.getByLabel("Cerrar panel").click();
   await expect(page.locator(".card")).toHaveCount(9);
   await page.waitForTimeout(380);
   await page.screenshot({ path: ".tmp/tree.png", animations: "disabled" });
+  const positions = () =>
+    page
+      .locator(".card")
+      .evaluateAll((cards) =>
+        Object.fromEntries(
+          cards.map((c) => [c.textContent, c.getBoundingClientRect().toJSON()]),
+        ),
+      );
+  const initial = await positions();
   await page.getByLabel("Ocultar hermanos de Inés López").click();
   await expect(page.locator(".card")).toHaveCount(8);
+  expect(initial).toMatchObject(await positions());
   await page.getByLabel("Mostrar hermanos de Inés López").click();
+  expect(await positions()).toEqual(initial);
   await expect(page.locator(".card")).toHaveCount(9);
   await page.getByLabel("Acercar").click();
   await page.getByPlaceholder("Buscar persona").fill("sofia");
@@ -110,7 +133,7 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
   });
   await expect(page.locator("canvas")).toBeVisible();
   await page.waitForTimeout(100);
-  await page.getByText("Guardar persona").click();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page.locator(".mine img")).toBeVisible();
   let file = Buffer.alloc(0) as Buffer;
   for (const name of [
@@ -142,7 +165,7 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
     .setInputFiles({ name: "arbol.ged", mimeType: "text/plain", buffer: file });
   await expect(page.getByText("Posibles duplicados (9)")).toBeVisible();
   await page.getByRole("checkbox").check();
-  await page.getByText("Importar personas").click();
+  await page.getByRole("button", { name: "Importar GEDCOM" }).click();
   await expect(page.getByText("18 personas", { exact: true })).toBeVisible();
   await page.getByLabel("Deshacer").click();
   await expect(page.getByText("9 personas", { exact: true })).toBeVisible();

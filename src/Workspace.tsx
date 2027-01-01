@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   Search,
   Plus,
-  TreePine,
   Trash2,
   Pencil,
   Undo2,
@@ -22,14 +21,13 @@ import {
   filiations,
   type Action,
   type Tree,
-  type Person,
 } from "./model";
 import { Editor } from "./Editor";
 import { Avatar } from "./Photo";
 import "./work.css";
 import { Import } from "./Import";
 import { exportData, formats } from "./exports";
-import { FolderOpen, Upload, Download } from "lucide-react";
+import { FolderOpen, Upload } from "lucide-react";
 import { kinship } from "./kinship";
 import { Chart } from "./Chart";
 type Panel = Action | "Ficha" | "Papelera" | "Importar";
@@ -42,6 +40,11 @@ export function Workspace() {
     [query, Q] = useState(""),
     [notice, N] = useState("");
   const [menu, M] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const overlay = useRef<HTMLDivElement>(null);
   const [focus, F] = useState({ id: "" });
   const t = useMemo(() => active(tree), [tree]);
   const labels = useMemo(() => kinship(t), [t]);
@@ -49,6 +52,7 @@ export function Workspace() {
   const base = t.people.find((p) => p.id === selected);
   const { near, byId } = family(t, selected);
   function center(id: string) {
+    select(id);
     F({ id });
     P(undefined);
     Q("");
@@ -64,32 +68,77 @@ export function Workspace() {
     R(rec?.revision || 0);
     U(!!rec?.canUndo);
   }
+  function retry() {
+    setLoadError("");
+    load().catch((e) => setLoadError(errorText(e)));
+  }
+  useEffect(retry, []);
   useEffect(() => {
-    load().catch((e) => N(errorText(e)));
+    if (!saved) return;
+    const timeout = setTimeout(() => setSaved(false), 1800);
+    return () => clearTimeout(timeout);
+  }, [saved]);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const el = overlay.current;
+    if (!panel || !viewport || !el) return;
+    function fit() {
+      el!.style.top = viewport!.offsetTop + "px";
+      el!.style.height = viewport!.height + "px";
+    }
+    function resize() {
+      fit();
+      if (el!.contains(document.activeElement))
+        document.activeElement?.scrollIntoView({ block: "nearest" });
+    }
+    fit();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, [panel]);
+  function dismiss() {
+    if (!overlay.current?.querySelector('[aria-busy="true"]')) P(undefined);
+  }
+  useEffect(() => {
     const close = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        P(undefined);
+        dismiss();
         Q("");
+        M(false);
       }
     };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
   async function save(next?: Tree, id?: string) {
-    const result = await pb.send<{ revision: number }>("/api/raices/tree", {
-      method: "PUT",
-      body: { revision: rev, tree: next, undo: !next },
-    });
-    if (next) {
-      set(next);
-      R(result.revision);
-      U(true);
-    } else await load();
+    if (saving) return;
+    setSaving(true);
+    setSaved(false);
     N("");
-    P(undefined);
-    if (id) center(id);
-    else if (!next || !next.people.some((p) => !p.deleted && p.id === focus.id))
-      F({ id: next?.me || "" });
+    try {
+      const result = await pb.send<{ revision: number }>("/api/raices/tree", {
+        method: "PUT",
+        body: { revision: rev, tree: next, undo: !next },
+      });
+      if (next) {
+        set(next);
+        R(result.revision);
+        U(true);
+      } else await load();
+      setSaved(true);
+      P(undefined);
+      if (id) center(id);
+      else if (
+        !next ||
+        !next.people.some((p) => !p.deleted && p.id === focus.id)
+      )
+        F({ id: next?.me || "" });
+    } finally {
+      setSaving(false);
+    }
   }
   function commit(next?: Tree) {
     save(next).catch((e) => N(errorText(e)));
@@ -119,15 +168,31 @@ export function Workspace() {
         .slice(0, 20)
     : [];
   return (
-    <main onClick={() => M(false)}>
-      <div className="tools">
-        <div className="search">
+    <main
+      className="workspace"
+      onClick={() => {
+        M(false);
+        Q("");
+      }}
+    >
+      <div className="tools" inert={!!panel || saving}>
+        <div
+          className="search"
+          onClick={(e) => {
+            e.stopPropagation();
+            M(false);
+          }}
+        >
           <div className="field">
             <Search />
             <input
+              aria-label="Buscar persona"
               placeholder="Buscar persona"
               value={query}
-              onChange={(e) => Q(e.target.value)}
+              onChange={(e) => {
+                M(false);
+                Q(e.target.value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && matches.length) center(matches[0].id);
               }}
@@ -147,7 +212,7 @@ export function Workspace() {
               {matches.length ? (
                 matches.map((p) => (
                   <button key={p.id} onClick={() => center(p.id)}>
-                    {full(p)} {p.birth}
+                    <span>{full(p)}</span> <small>{p.birth}</small>
                   </button>
                 ))
               ) : (
@@ -165,19 +230,20 @@ export function Workspace() {
           onClick={(e) => e.stopPropagation()}
         >
           <button
-            disabled={rev < 0}
+            disabled={rev < 0 || exporting}
+            aria-expanded={menu}
             title="Importar y exportar"
             aria-label="Archivos"
             className="icon"
-            onClick={() => M(!menu)}
+            onClick={() => {
+              Q("");
+              M(!menu);
+            }}
           >
             <FolderOpen />
           </button>
           {menu && (
-            <div
-              className="dropdown"
-              style={{ width: 222, left: "auto", right: "-60px" }}
-            >
+            <div className="dropdown">
               <button
                 onClick={() => {
                   P("Importar");
@@ -187,21 +253,23 @@ export function Workspace() {
                 <Upload />
                 Importar GEDCOM
               </button>
+              <h3>Exportar</h3>
               {formats.map((f) => (
                 <button
                   key={f}
                   onClick={async () => {
                     M(false);
-                    N("Preparando descarga…");
+                    setExporting(true);
+                    N("");
                     try {
                       await exportData(f, tree);
-                      N("");
                     } catch (e) {
                       N(errorText(e));
+                    } finally {
+                      setExporting(false);
                     }
                   }}
                 >
-                  <Download />
                   {f}
                 </button>
               ))}
@@ -235,19 +303,21 @@ export function Workspace() {
           <span className="wide">Añadir persona</span>
         </button>
       </div>
-      {rev < 0 ? (
+      {loadError ? (
+        <section className="empty stack">
+          <p role="alert">{loadError}</p>
+          <button onClick={retry}>Volver a intentar</button>
+        </section>
+      ) : rev < 0 ? (
         <div className="center">Cargando árbol…</div>
       ) : !t.people.length ? (
         <section className="empty stack">
-          <TreePine size={60} strokeWidth={1.4} />
-          <h2>Empieza tu árbol familiar</h2>
-          <p>
-            Añade tu ficha y conecta a tus familiares. Puedes empezar solo con
-            un nombre.
-          </p>
+          <h2>Tu árbol está vacío</h2>
           <button className="primary" onClick={add}>
-            <Plus />
             Crear mi ficha
+          </button>
+          <button className="link" onClick={() => P("Importar")}>
+            Importar GEDCOM
           </button>
         </section>
       ) : (
@@ -255,24 +325,32 @@ export function Workspace() {
           center={center}
           t={t}
           focus={focus}
+          selected={selected}
           show={show}
           labels={labels}
         />
       )}
       {panel && (
         <div
+          ref={overlay}
           className="overlay"
           onMouseDown={(e) => {
-            if (e.currentTarget === e.target) P(undefined);
+            if (e.currentTarget === e.target) dismiss();
           }}
         >
-          <aside role="dialog" className="panel stack" key={panel + selected}>
+          <aside
+            role="dialog"
+            aria-labelledby="panel-title"
+            aria-busy={saving}
+            className="panel stack"
+            key={panel + selected}
+          >
             <div className="row">
-              <h2>
+              <h2 id="panel-title">
                 {panel === "Importar"
                   ? "Importar GEDCOM"
                   : panel === "Ficha"
-                    ? "Ficha personal"
+                    ? "Ficha"
                     : panel === "Editar"
                       ? "Editar persona"
                       : panel === "Papelera"
@@ -283,7 +361,8 @@ export function Workspace() {
               <button
                 className="icon"
                 aria-label="Cerrar panel"
-                onClick={() => P(undefined)}
+                disabled={saving}
+                onClick={dismiss}
               >
                 <X />
               </button>
@@ -300,6 +379,7 @@ export function Workspace() {
                   .map((p) => (
                     <button
                       key={p.id}
+                      disabled={saving}
                       onClick={() =>
                         commit({
                           ...tree,
@@ -316,12 +396,14 @@ export function Workspace() {
             ) : panel === "Ficha" ? (
               base && (
                 <>
-                  <div className="row">
+                  <div className="profile">
                     <Avatar p={base} />
-                    <h2>{full(base)}</h2>
-                    <p style={{ color: "var(--accent)" }}>
-                      {labels.get(base.id)}
-                    </p>
+                    <div>
+                      <h2>{full(base)}</h2>
+                      <p style={{ color: "var(--accent)" }}>
+                        {labels.get(base.id)}
+                      </p>
+                    </div>
                   </div>
                   <p>
                     {
@@ -352,7 +434,7 @@ export function Workspace() {
                   )}
                   {base.notes && <p>{base.notes}</p>}
                   <div className="two">
-                    <button onClick={() => P("Editar")}>
+                    <button className="primary" onClick={() => P("Editar")}>
                       <Pencil />
                       Editar
                     </button>
@@ -367,7 +449,6 @@ export function Workspace() {
                       Marcar como «Yo»
                     </button>
                   )}
-                  <h3>Añadir o vincular</h3>
                   <div className="two">
                     {(
                       [
@@ -379,8 +460,7 @@ export function Workspace() {
                       ] as Action[]
                     ).map((action) => (
                       <button key={action} onClick={() => P(action)}>
-                        <Plus />
-                        {action}
+                        Añadir {action.toLowerCase()}
                       </button>
                     ))}
                   </div>
@@ -388,8 +468,11 @@ export function Workspace() {
                   {near.map((l) => {
                     const relative = byId.get(l.a === base.id ? l.b : l.a)!;
                     return (
-                      <div key={l.a + l.b + l.type} className="stack">
-                        <button onClick={() => show(relative.id)}>
+                      <div key={l.a + l.b + l.type} className="relative">
+                        <button
+                          className="link"
+                          onClick={() => show(relative.id)}
+                        >
                           {l.type === "pair"
                             ? "Pareja"
                             : l.a === base.id
@@ -467,6 +550,15 @@ export function Workspace() {
               <Editor t={t} action={panel} base={base} save={apply} />
             )}
           </aside>
+        </div>
+      )}
+      {!notice && (exporting || (!panel && (saving || saved))) && (
+        <div className="feedback" role="status">
+          {exporting
+            ? "Preparando descarga…"
+            : saving
+              ? "Guardando…"
+              : "Cambios guardados"}
         </div>
       )}
       {notice && (

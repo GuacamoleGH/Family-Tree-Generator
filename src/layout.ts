@@ -1,8 +1,8 @@
 import { type Tree, type Person, full } from "./model";
-export const W = 224,
-  H = 108,
-  dx = 284,
-  dy = 230;
+export const W = 250,
+  H = 126,
+  dx = W + 60,
+  dy = H + 122;
 export type NodePos = { p: Person; x: number; y: number };
 export type Wire = {
   path: string;

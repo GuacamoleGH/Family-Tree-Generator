@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { UserRound } from "lucide-react";
 import { errorText, pb, users } from "./api";
 
 export function UsernameField({
@@ -15,7 +14,6 @@ export function UsernameField({
     <label>
       {optional ? "Nombre de usuario (opcional)" : "Nombre de usuario"}
       <div className="field">
-        <UserRound />
         <input
           type="text"
           name="username"

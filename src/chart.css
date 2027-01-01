@@ -1,16 +1,11 @@
 .canvas {
   position: relative;
-  height: calc(100dvh - var(--header) - 71px);
+  flex: 1;
   overflow: hidden;
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--muted) 17%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 22px 22px;
 }
 .viewport {
   position: absolute;
-  inset: 0;
+  inset: 0 0 calc(54px + max(12px, env(safe-area-inset-bottom)));
   cursor: grab;
   overflow: hidden;
   touch-action: none;
@@ -33,91 +28,115 @@
 .wires {
   overflow: visible;
   pointer-events: none;
-  stroke: #71859f;
+  stroke: #8094ae;
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .wires circle {
-  fill: #71859f;
+  fill: #8094ae;
 }
 .wires .couple {
   stroke: #d897ac;
   stroke-dasharray: 6 4;
 }
-.wires .lit {
-  stroke: var(--accent);
+.wires .lit:not(.couple) {
+  stroke: var(--selection);
+  stroke-width: 3;
+}
+.wires .lit circle {
+  fill: var(--selection);
+}
+.wires .lit.couple {
   stroke-width: 3;
 }
 .card {
   width: 100%;
   height: 100%;
-  border-radius: 16px;
+  border-radius: 12px;
   text-align: left;
   background: var(--card);
-  box-shadow: var(--shadow);
   justify-content: flex-start;
   gap: 12px;
-  padding: 12px 18px;
-  font-size: 15px;
-  animation: appear 0.24s ease;
+  padding: 10px 16px;
+  font-size: 16px;
 }
-@keyframes appear {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.card .avatar {
+  width: 44px;
+  height: 44px;
 }
 .card > div {
   min-width: 0;
   display: grid;
-  gap: 3px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
-.card strong {
+.card strong,
+.kin {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
-  line-height: 1.23;
+  line-height: 1.2;
+}
+.card strong {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  -webkit-line-clamp: 3;
+  text-wrap: balance;
+}
+.card strong.long {
+  font-size: 14px;
+  -webkit-line-clamp: 4;
 }
 .card small,
 .kin {
   font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.2;
 }
 .kin {
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--muted);
+  -webkit-line-clamp: 2;
 }
-.chosen .card,
+.card:has(.long) .kin {
+  -webkit-line-clamp: 1;
+}
 .mine .card {
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
   border-color: var(--accent);
 }
+.mine .kin {
+  color: var(--accent);
+  font-weight: 750;
+}
 .chosen .card {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent);
+  outline: 2px solid var(--selection);
+  outline-offset: 1px;
 }
 .toggle {
+  --diameter: 22px;
   position: absolute;
   padding: 0;
-  min-height: 28px;
-  width: 28px;
-  height: 28px;
+  min-height: var(--diameter);
+  width: var(--diameter);
+  height: var(--diameter);
   border-radius: 50%;
   background: var(--base);
   color: var(--muted);
-  opacity: 0;
+  border-color: var(--line);
 }
-.node:hover .toggle,
-.chosen .toggle,
-.node:focus-within .toggle,
-.toggle.closed {
-  opacity: 1;
+.toggle::after {
+  content: "";
+  position: absolute;
+  width: 40px;
+  height: 40px;
+}
+.toggle:hover,
+.toggle:focus-visible,
+.chosen .toggle {
+  color: var(--selection);
+  border-color: currentColor;
 }
 .toggle.closed {
   color: var(--accent);
@@ -128,37 +147,36 @@
 }
 .Ascendientes,
 .Descendientes {
-  left: calc(50% - 14px);
+  left: calc(50% - var(--diameter) / 2);
 }
 .Ascendientes {
-  top: -14px;
+  top: calc(var(--diameter) / -2);
 }
 .Descendientes {
-  bottom: -14px;
+  bottom: calc(var(--diameter) / -2);
 }
 .Hermanos,
 .Parejas {
-  top: calc(50% - 14px);
+  top: calc(50% - var(--diameter) / 2);
 }
 .Hermanos {
-  left: -14px;
+  left: calc(var(--diameter) / -2);
 }
 .Parejas {
-  right: -14px;
+  right: calc(var(--diameter) / -2);
 }
 .zoomBar {
   position: absolute;
-  bottom: 22px;
+  bottom: max(12px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   background: var(--base);
   display: flex;
   align-items: center;
   gap: 2px;
-  border-radius: 15px;
-  padding: 5px;
+  border-radius: 12px;
+  padding: 2px;
   border: 1px solid var(--line);
-  box-shadow: var(--shadow);
   white-space: nowrap;
 }
 .zoomBar button {
@@ -170,28 +188,36 @@
   background: var(--card);
 }
 .zoomBar small {
-  width: 48px;
+  width: 44px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+@media (pointer: fine) {
+  .zoomBar button {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .zoomBar .icon {
+    width: 36px;
+  }
+}
 @media (pointer: coarse) {
   .toggle {
-    opacity: 1;
-    width: 36px;
-    height: 36px;
+    --diameter: 29px;
+  }
+  .toggle::after {
+    width: 46px;
+    height: 46px;
   }
 }
 @media (max-width: 680px) {
-  .canvas {
-    height: calc(100dvh - var(--header) - 63px);
-  }
   .zoomBar .wide {
     display: none;
   }
   .zoomBar button {
     padding: 8px;
   }
-  .zoomBar {
-    bottom: 12px;
+  .zoomBar button {
+    width: 44px;
   }
 }

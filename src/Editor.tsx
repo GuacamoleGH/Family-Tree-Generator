@@ -85,6 +85,7 @@ export function Editor({
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     B(true);
     E("");
     let photoId = "";
@@ -125,7 +126,7 @@ export function Editor({
     }
   }
   return (
-    <form className="stack" onSubmit={submit}>
+    <form className="stack" onSubmit={submit} aria-busy={busy}>
       {base && action !== "Editar" && (
         <>
           <p>
@@ -271,14 +272,18 @@ export function Editor({
           </label>
         </>
       )}
-      {error && <div role="status">{error}</div>}
-      <button disabled={busy} className="primary">
-        {busy
-          ? "Guardando…"
-          : existing
-            ? "Vincular persona"
-            : "Guardar persona"}
-      </button>
+      <div className="saveBar">
+        {error && <div role="alert">{error}</div>}
+        <button disabled={busy} className="primary">
+          {busy
+            ? "Guardando…"
+            : existing
+              ? "Vincular persona"
+              : action === "Editar"
+                ? "Guardar cambios"
+                : "Añadir " + action.toLowerCase()}
+        </button>
+      </div>
     </form>
   );
 }

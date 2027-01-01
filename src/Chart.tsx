@@ -14,7 +14,15 @@ import {
 } from "lucide-react";
 import { type Tree, full, parseDate } from "./model";
 import { Avatar } from "./Photo";
-import { bounds, layout, hiddenNodes, W, H, type Direction } from "./layout";
+import {
+  bounds,
+  layout,
+  hiddenNodes,
+  W,
+  H,
+  dx,
+  type Direction,
+} from "./layout";
 import "./chart.css";
 const directions = [
   ["Ascendientes", ChevronUp],
@@ -25,12 +33,14 @@ const directions = [
 export function Chart({
   t,
   focus,
+  selected,
   show,
   labels,
   center,
 }: {
   t: Tree;
   focus: { id: string };
+  selected: string;
   show: (id: string) => void;
   labels: Map<string, string>;
   center: (id: string) => void;
@@ -44,11 +54,23 @@ export function Chart({
     () => graph.nodes.filter((n) => !hidden.has(n.p.id)),
     [hidden, graph],
   );
+  const box = useMemo(() => bounds(graph.nodes), [graph]);
   const current =
     graph.byId.get(focus.id) || graph.byId.get(t.me) || graph.nodes[0];
+  const highlighted =
+    graph.byId.has(selected) && !hidden.has(selected) ? selected : current.p.id;
   const behavior = useRef<ZoomBehavior<HTMLDivElement, unknown>>(null);
   const [view, setView] = useState({ x: 0, y: 0, k: 1, w: 1000, h: 700 });
   const [hover, mark] = useState("");
+  const trace = hover || highlighted;
+  // Las líneas de hermanos comparten un tramo. Dibuja la activa al final.
+  const wires = useMemo(() => {
+    const normal: typeof graph.wires = [],
+      active: typeof graph.wires = [];
+    for (const w of graph.wires)
+      (w.ids.includes(trace) ? active : normal).push(w);
+    return normal.concat(active);
+  }, [graph, trace]);
   const anim = useRef(0);
   function frame(id = "", initial = false) {
     const el = ref.current,
@@ -57,17 +79,29 @@ export function Chart({
     const target = graph.byId.get(id);
     const b = bounds(target ? [target] : shown.length ? shown : graph.nodes);
     const k = target
-      ? Math.min(el.clientWidth < 650 ? 0.94 : 1.05, (el.clientWidth - 60) / W)
+      ? Math.min(el.clientWidth < 650 ? 1 : 1.05, (el.clientWidth - 60) / W)
       : Math.max(
           0.001,
           Math.min(
             1.08,
             (el.clientWidth - 78) / b.width,
-            (el.clientHeight - 146) / b.height,
+            (el.clientHeight - 70) / b.height,
           ),
         );
-    const x = el.clientWidth / 2 - (b.left + b.width / 2) * k,
-      y = el.clientHeight / 2 - 18 - (b.top + b.height / 2) * k;
+    let x = el.clientWidth / 2 - (b.left + b.width / 2) * k,
+      y = el.clientHeight / 2 - (b.top + b.height / 2) * k;
+    // Al abrir junto a un extremo, deja sitio para la generación contigua.
+    if (initial && target) {
+      const roomX = Math.max(0, (el.clientWidth - W * k) / 2 - 42);
+      const roomY = Math.max(0, (el.clientHeight - H * k) / 2 - 40);
+      if (target.x === box.left && box.width > W)
+        x -= Math.min(roomX, (dx * k) / 2);
+      if (target.x + W === box.left + box.width && box.width > W)
+        x += Math.min(roomX, (dx * k) / 2);
+      const shiftY = Math.min(roomY, ((box.height - H) * k) / 2);
+      if (target.y === box.top) y -= shiftY;
+      if (target.y + H === box.top + box.height) y += shiftY;
+    }
     const before = view,
       now = performance.now();
     cancelAnimationFrame(anim.current);
@@ -109,7 +143,9 @@ export function Chart({
     behavior.current = ctrl;
     select(el).call(ctrl).on("dblclick.zoom", null);
     frame(
-      t.people.length > 30 || (el.clientWidth < 650 && t.people.length > 3)
+      t.people.length > 30 ||
+        (el.clientWidth - 78) / box.width < 0.72 ||
+        (el.clientHeight - 70) / box.height < 0.72
         ? current.p.id
         : "",
       true,
@@ -121,13 +157,19 @@ export function Chart({
     };
   }, []);
   useEffect(() => {
-    if (focus.id) {
+    if (focus.id && graph.byId.has(focus.id)) {
       fold([]);
       frame(focus.id);
     }
   }, [focus]);
   useEffect(() => {
-    const resize = () => frame(current.p.id, true);
+    const resize = () => {
+      const el = ref.current;
+      if (!el) return;
+      if (el.clientWidth !== view.w) frame(highlighted, true);
+      else if (el.clientHeight !== view.h)
+        setView((v) => ({ ...v, h: el.clientHeight }));
+    };
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   });
@@ -149,6 +191,7 @@ export function Chart({
           const y = a.y + H + 65;
           return {
             key: id + ":" + child.p.id,
+            ids: [id, child.p.id],
             d:
               "M" +
               (a.x + W / 2) +
@@ -175,6 +218,7 @@ export function Chart({
   );
   const visibleIds = new Set(visible.map((n) => n.p.id));
   function scale(amount: number) {
+    cancelAnimationFrame(anim.current);
     select(ref.current!).call(behavior.current!.scaleBy, amount);
   }
   return (
@@ -185,18 +229,19 @@ export function Chart({
             {partial.map((w) => (
               <path
                 key={w.key}
+                className={w.ids.includes(trace) ? "lit" : ""}
                 d={w.d}
                 strokeDasharray={w.adopted ? "7 5" : undefined}
               />
             ))}
-            {graph.wires.map((w, i) =>
+            {wires.map((w) =>
               w.ids.some((id) => hidden.has(id)) ||
               !w.ids.some((id) => visibleIds.has(id)) ? null : (
                 <g
-                  key={i}
+                  key={(w.pair ? "pair-" : "child-") + w.ids.join(":")}
                   className={
                     (w.pair ? "couple " : "") +
-                    (hover && w.ids.includes(hover) ? "lit" : "")
+                    (w.ids.includes(trace) ? "lit" : "")
                   }
                 >
                   <title>{w.label}</title>
@@ -211,10 +256,19 @@ export function Chart({
           </svg>
           {visible.map(({ p, x, y }) => {
             const mine = p.id === t.me,
-              active = p.id === current.p.id;
+              active = p.id === highlighted;
+            const name = full(p);
+            const birth = parseDate(p.birth)?.year;
+            const death = parseDate(p.death)?.year;
             const status = [
-              parseDate(p.birth)?.year,
-              p.status === "dead" ? parseDate(p.death)?.year || "†" : null,
+              birth,
+              p.status === "dead"
+                ? death && birth
+                  ? death
+                  : death
+                    ? "† " + death
+                    : "†"
+                : null,
             ]
               .filter(Boolean)
               .join(" – ");
@@ -226,19 +280,27 @@ export function Chart({
                   "node" + (active ? " chosen" : "") + (mine ? " mine" : "")
                 }
                 style={{ left: x, top: y, width: W, height: H }}
-                onMouseEnter={() => mark(p.id)}
-                onMouseLeave={() => mark("")}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") mark(p.id);
+                }}
+                onPointerLeave={() => mark("")}
               >
                 <button
                   className="card"
-                  title={full(p)}
+                  title={name}
+                  aria-label={name}
+                  aria-current={active ? "true" : undefined}
                   onClick={() => show(p.id)}
                 >
                   {view.k >= 0.18 && (
                     <>
                       <Avatar p={p} />
                       <div>
-                        <strong>{full(p)}</strong>
+                        <strong
+                          className={name.length > 34 ? "long" : undefined}
+                        >
+                          {name}
+                        </strong>
                         {label && <span className="kin">{label}</span>}
                         {status && <small>{status}</small>}
                       </div>
@@ -261,6 +323,7 @@ export function Chart({
                         key={d}
                         title={title}
                         aria-label={title}
+                        aria-expanded={!closed}
                         className={"toggle " + d + (closed ? " closed" : "")}
                         onClick={() =>
                           fold(

@@ -12,10 +12,11 @@ export function Import({
   const [report, set] = useState<ReturnType<typeof importGed>>();
   const [error, E] = useState(""),
     [busy, B] = useState(false);
+  const [reading, setReading] = useState(false);
   const [skip, S] = useState(false);
   const issues = report ? [...report.warnings, ...warnings(report.tree)] : [];
   return (
-    <div className="stack">
+    <div className="stack" aria-busy={busy || reading}>
       <p>
         Selecciona un GEDCOM 5.5.1 o 7. Las fichas se añadirán al árbol actual.
         Podrás deshacer la importación hasta el siguiente cambio.
@@ -25,9 +26,11 @@ export function Import({
         <input
           type="file"
           accept=".ged,.gedcom"
+          disabled={reading || busy}
           onChange={async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
+            setReading(true);
             set(undefined);
             E("");
             S(false);
@@ -37,16 +40,23 @@ export function Import({
               set(importGed(text, tree.people));
             } catch (err) {
               E(errorText(err));
+            } finally {
+              setReading(false);
             }
           }}
         />
       </label>
+      {reading && <div role="status">Leyendo GEDCOM…</div>}
       {report && (
         <>
           <h3>GEDCOM {report.version}</h3>
           <p>
-            {report.tree.people.length} personas · {report.tree.links.length}{" "}
-            relaciones · {report.review.size} apellidos para revisar
+            {report.tree.people.length}{" "}
+            {report.tree.people.length === 1 ? "persona" : "personas"} ·{" "}
+            {report.tree.links.length}{" "}
+            {report.tree.links.length === 1 ? "relación" : "relaciones"} ·{" "}
+            {report.review.size}{" "}
+            {report.review.size === 1 ? "apellido" : "apellidos"} para revisar
           </p>
           {!!report.duplicates.length && (
             <details open>
@@ -66,30 +76,34 @@ export function Import({
               ))}
             </details>
           )}
-          <details>
-            <summary>Revisar apellidos</summary>
-            {report.tree.people
-              .filter((p) => report.review.has(p.id))
-              .map((p) => (
-                <fieldset key={p.id}>
-                  <legend>{p.name}</legend>
-                  <div className="two">
-                    {(["first", "second"] as const).map((k) => (
-                      <label key={k}>
-                        {k === "first" ? "Primer apellido" : "Segundo apellido"}
-                        <input
-                          value={p[k] || ""}
-                          onChange={(e) => {
-                            p[k] = e.target.value;
-                            set({ ...report });
-                          }}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
-          </details>
+          {!!report.review.size && (
+            <details>
+              <summary>Revisar apellidos</summary>
+              {report.tree.people
+                .filter((p) => report.review.has(p.id))
+                .map((p) => (
+                  <fieldset key={p.id}>
+                    <legend>{p.name}</legend>
+                    <div className="two">
+                      {(["first", "second"] as const).map((k) => (
+                        <label key={k}>
+                          {k === "first"
+                            ? "Primer apellido"
+                            : "Segundo apellido"}
+                          <input
+                            value={p[k] || ""}
+                            onChange={(e) => {
+                              p[k] = e.target.value;
+                              set({ ...report });
+                            }}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+            </details>
+          )}
           <label>
             Persona que marcarás como «Yo»
             <select
@@ -120,6 +134,8 @@ export function Import({
             className="primary"
             disabled={!skip || busy}
             onClick={async () => {
+              if (busy || !skip) return;
+              E("");
               const data = report.tree;
               B(true);
               try {
@@ -138,7 +154,7 @@ export function Import({
               }
             }}
           >
-            {busy ? "Importando…" : "Importar personas"}
+            {busy ? "Importando…" : "Importar GEDCOM"}
           </button>
         </>
       )}
