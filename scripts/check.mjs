@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { backend } from "./server.mjs";
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
@@ -45,20 +46,49 @@ const signup = async (pb, email) => {
 await run({}, async () => {
   for (const username of [undefined, "   "]) {
     await assert.rejects(
-      a
-        .collection("users")
-        .create({
-          email: "sinusuario@example.com",
-          username,
-          password,
-          passwordConfirm: password,
-        }),
+      a.collection("users").create({
+        email: "sinusuario@example.com",
+        username,
+        password,
+        passwordConfirm: password,
+      }),
       (e) => e.status === 400,
     );
   }
   const id = await signup(a, "uno@example.com");
   const other = await signup(b, "dos@example.com");
   assert.notEqual(id, other);
+  const db = new DatabaseSync(dir + "/data.db");
+  const ttl = () =>
+    db
+      .prepare(
+        "SELECT expires-unixepoch() AS seconds FROM raices_sessions WHERE owner=?",
+      )
+      .get(other).seconds;
+  assert(ttl() > 895 && ttl() <= 900);
+  const advance = (n) =>
+    db
+      .prepare("UPDATE raices_sessions SET expires=expires-? WHERE owner=?")
+      .run(n, other);
+  advance(890);
+  await b.send("/api/raices/session", { method: "POST" });
+  assert(ttl() > 895);
+  advance(901);
+  await assert.rejects(
+    b.collection("trees").getFullList(),
+    (e) => e.status === 401,
+  );
+  await assert.rejects(
+    b.send("/api/raices/session", { method: "POST" }),
+    (e) => e.status === 401,
+  );
+  await assert.rejects(
+    b.collection("users").authRefresh(),
+    (e) => e.status === 401,
+  );
+  db.close();
+  await b.collection("users").authWithPassword("dos@example.com", password);
+  console.log("OK caducidad en servidor y renovación a los 15 minutos");
   const rename = (client, username) =>
     client.send("/api/raices/username", {
       method: "PUT",

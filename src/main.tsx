@@ -14,6 +14,7 @@ import "./style.css";
 import { pb, users, errorText } from "./api";
 import { UsernameSettings } from "./Username";
 import { Login } from "./Login";
+import { keepSession, logout } from "./session";
 import { Workspace } from "./Workspace";
 function App() {
   const [theme, setTheme] = useState(
@@ -33,12 +34,11 @@ function App() {
       setUser(record);
       if (!record) setAccount(false);
     });
-    if (pb.authStore.isValid)
-      users
-        .authRefresh()
-        .catch(() => pb.authStore.clear())
-        .finally(() => setReady(true));
-    return stop;
+    const end = keepSession(() => setReady(true));
+    return () => {
+      end();
+      stop();
+    };
   }, []);
   const callback = /^#(cambiar|verificar)\//.test(location.hash);
   return (
@@ -96,7 +96,7 @@ function App() {
             </div>
             <p>{user.email}</p>
             <UsernameSettings key={user.id} current={user.username || ""} />
-            <button onClick={() => pb.authStore.clear()}>
+            <button onClick={logout}>
               <LogOut />
               Cerrar sesión
             </button>
