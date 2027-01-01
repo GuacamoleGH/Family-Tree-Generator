@@ -25,7 +25,7 @@
 
 ## Riesgos y pruebas pendientes en Ubuntu
 
-1. Ejecuta el [procedimiento del README](../README.md#ubuntu-desktop-y-https). Confirma que el puerto, el proyecto y el volumen están disponibles. El nombre explícito del volumen se comparte entre proyectos si se reutiliza. No conectes el servicio a un volumen de otra aplicación.
+1. Ejecuta el [procedimiento de despliegue](../BUILD.md#ubuntu-desktop-y-https). Confirma que el puerto, el proyecto y el volumen están disponibles. El nombre explícito del volumen se comparte entre proyectos si se reutiliza. No conectes el servicio a un volumen de otra aplicación.
 2. Construye en la arquitectura final. Queda por comprobar la descarga del binario Linux, su hash, el tamaño de la imagen, la escritura como UID 1000 en el volumen, el estado de salud y el reinicio real del contenedor. La etiqueta `node:24-alpine` admite actualizaciones. Para repetir exactamente una imagen ya validada conserva su digest.
 3. Valida el proxy, el certificado y la redirección real HTTP a HTTPS. El origen confía en la cabecera enviada por el proxy. No compartas la red con contenedores no confiables. No actives la confianza en Cloudflare si hay otras rutas al origen.
 4. Prueba Google y el envío real de correo con credenciales propias. La prueba local usó un buzón efímero y comprobó el registro del proveedor, sin efectuar una autorización real en Google. Con SMTP en 587 comprueba que el proveedor exija STARTTLS. Para TLS directo utiliza el puerto y modo indicados por el proveedor.
