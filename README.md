@@ -8,6 +8,8 @@ Raíces es una aplicación web en español para crear y explorar tu árbol genea
 
 La ficha que marcas como **Yo** sirve de referencia para calcular los parentescos. En este ejemplo, Inés puede ver que Claudia es su madre y Sofía es su prima hermana. Al seleccionar a Claudia, las líneas azules conectan su ficha con sus padres y sus hijos.
 
+La franja rosa identifica a las mujeres, la azul a los hombres y la gris a las personas cuyo sexo no se ha indicado. La línea rosa une a las parejas. Si están separadas o divorciadas, la línea es discontinua.
+
 Puedes buscar por nombre o apellidos, acercarte con dos dedos y plegar ramas sin que las demás personas cambien de sitio.
 
 ## Las fichas familiares
@@ -26,6 +28,8 @@ Si ya tienes un árbol en otro programa, puedes importar un archivo **GEDCOM 5.5
 
 <details>
 <summary>Acceso con correo o nombre de usuario</summary>
+
+Al crear una cuenta con contraseña eliges un nombre de usuario y facilitas un correo. Puedes usar cualquiera de los dos para entrar.
 
 ![Pantalla de inicio de sesión de Raíces](docs/login.png)
 
