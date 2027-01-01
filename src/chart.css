@@ -7,7 +7,7 @@
   position: absolute;
   inset: 0 0 calc(54px + max(12px, env(safe-area-inset-bottom)));
   cursor: grab;
-  overflow: hidden;
+  overflow: clip;
   touch-action: none;
   user-select: none;
 }
@@ -28,17 +28,16 @@
 .wires {
   overflow: visible;
   pointer-events: none;
-  stroke: #8094ae;
+  stroke: #7588a2;
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .wires circle {
-  fill: #8094ae;
+  fill: #7588a2;
 }
 .wires .couple {
-  stroke: #d897ac;
-  stroke-dasharray: 6 4;
+  stroke: #cd7393;
 }
 .wires .lit:not(.couple) {
   stroke: var(--selection);
@@ -55,11 +54,21 @@
   height: 100%;
   border-radius: 12px;
   text-align: left;
-  background: var(--card);
+  background: color-mix(in srgb, var(--sex) 12%, var(--card));
+  border-color: var(--sex);
+  position: relative;
+  overflow: hidden;
   justify-content: flex-start;
   gap: 12px;
-  padding: 10px 16px;
+  padding: 8px 18px;
   font-size: 16px;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--sex);
 }
 .card .avatar {
   width: 44px;
@@ -82,24 +91,24 @@
 .card strong {
   font-weight: 650;
   letter-spacing: -0.02em;
-  -webkit-line-clamp: 3;
+  display: block;
   text-wrap: balance;
 }
 .card strong.long {
   font-size: 14px;
-  -webkit-line-clamp: 4;
 }
 .card small,
 .kin {
   font-weight: 500;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.2;
 }
 .kin {
-  color: var(--muted);
+  color: var(--fg);
   -webkit-line-clamp: 2;
 }
-.card:has(.long) .kin {
+.card:has(.long) .kin,
+.card:has(small) .kin {
   -webkit-line-clamp: 1;
 }
 .mine .card {
@@ -115,7 +124,7 @@
   outline-offset: 1px;
 }
 .toggle {
-  --diameter: 22px;
+  --diameter: 32px;
   position: absolute;
   padding: 0;
   min-height: var(--diameter);
@@ -143,7 +152,8 @@
   border-color: var(--accent);
 }
 .toggle svg {
-  width: 15px;
+  width: 20px;
+  height: 20px;
 }
 .Ascendientes,
 .Descendientes {
@@ -168,8 +178,7 @@
 .zoomBar {
   position: absolute;
   bottom: max(12px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
+  right: max(12px, env(safe-area-inset-right));
   background: var(--base);
   display: flex;
   align-items: center;
@@ -203,7 +212,7 @@
 }
 @media (pointer: coarse) {
   .toggle {
-    --diameter: 29px;
+    --diameter: 38px;
   }
   .toggle::after {
     width: 46px;

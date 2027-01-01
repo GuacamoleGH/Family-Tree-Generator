@@ -1,14 +1,15 @@
 import { type Tree, type Person, full } from "./model";
-export const W = 250,
-  H = 126,
+export const W = 280,
+  H = 158,
   dx = W + 60,
   dy = H + 122;
-export type NodePos = { p: Person; x: number; y: number };
+export type NodePos = { p: Person; x: number; y: number; height: number };
 export type Wire = {
   path: string;
   label: string;
   ids: string[];
   pair: boolean;
+  former?: boolean;
   adopted: boolean;
   dot?: [number, number];
 };
@@ -154,13 +155,29 @@ export function layout(t: Tree) {
   const nodes: NodePos[] = [],
     byId = new Map<string, NodePos>();
   const people = new Map(t.people.map((p) => [p.id, p]));
+  // Reserva la altura de cada generación antes de plegar ramas.
+  const heights: number[] = [],
+    tops: number[] = [];
+  for (const g of order) {
+    for (const id of g.members) {
+      const length = full(people.get(id)!).length;
+      const lines = Math.max(0, Math.ceil((length - 60) / 12));
+      heights[g.rank] = Math.max(heights[g.rank] || H, H + lines * 18);
+    }
+  }
+  let top = 0;
+  for (let rank = 0; rank < heights.length; rank++) {
+    tops[rank] = top;
+    top += (heights[rank] || H) + dy - H;
+  }
   for (const g of order) {
     const center = g.left + g.size / 2;
     g.members.forEach((id, i) => {
       const n = {
         p: people.get(id)!,
         x: (center + i - g.members.length / 2) * dx,
-        y: g.rank * dy,
+        y: tops[g.rank],
+        height: heights[g.rank],
       };
       nodes.push(n);
       byId.set(id, n);
@@ -219,18 +236,19 @@ export function layout(t: Tree) {
     let lane = 0;
     while (used.some(([a, b, i]) => i === lane && b >= lo && a <= hi)) lane++;
     used.push([lo, hi, lane]);
-    const top = row + H + 29 + (lane % 6) * 6,
-      lower = row + H + 74 + (lane % 6) * 5;
+    const bottom = row + parents.find((p) => p.y === row)!.height;
+    const top = bottom + 29 + (lane % 6) * 6,
+      lower = bottom + 74 + (lane % 6) * 5;
     const line = parents
       .map((p, i) =>
         p.y === row
-          ? "M" + xs[i] + " " + (row + H) + "V" + top + "H" + mid
+          ? "M" + xs[i] + " " + bottom + "V" + top + "H" + mid
           : "M" +
             xs[i] +
             " " +
-            (p.y + H) +
+            (p.y + p.height) +
             "V" +
-            (p.y + H + 28) +
+            (p.y + p.height + 28) +
             "H" +
             (p.x + W + 25) +
             "V" +
@@ -242,7 +260,7 @@ export function layout(t: Tree) {
     for (const child of children) {
       const isAdopted = ids.some((id) => adopted.has(id + ":" + child.p.id));
       const down =
-        child.y === row + dy
+        child.y === bottom + dy - H
           ? "H" + x(child) + "V" + child.y
           : "H" +
             (child.x - 25) +
@@ -268,7 +286,7 @@ export function layout(t: Tree) {
       const [a, b] = [byId.get(l.a)!, byId.get(l.b)!].sort((a, b) => a.x - b.x);
       const path =
         a.y === b.y && b.x - a.x === dx
-          ? "M" + (a.x + W) + " " + (a.y + H / 2) + "H" + b.x
+          ? "M" + (a.x + W) + " " + (a.y + a.height / 2) + "H" + b.x
           : "M" +
             x(a) +
             " " +
@@ -285,6 +303,7 @@ export function layout(t: Tree) {
         ids: [l.a, l.b],
         label: l.kind + " · " + full(a.p) + " y " + full(b.p),
         pair: true,
+        former: l.kind === "Divorcio" || l.kind === "Separación",
         adopted: false,
       });
     }
@@ -297,6 +316,6 @@ export function bounds(nodes: NodePos[]) {
     left,
     top,
     width: Math.max(...nodes.map((n) => n.x)) + W - left,
-    height: Math.max(...nodes.map((n) => n.y)) + H - top,
+    height: Math.max(...nodes.map((n) => n.y + n.height)) - top,
   };
 }

@@ -213,19 +213,29 @@ input[type="checkbox"] {
   place-items: center;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #293549;
-  color: #bfdbfe;
+  background: var(--sex);
+  color: var(--bg);
   object-fit: cover;
   font-size: 16px;
   font-weight: 700;
 }
-.avatar.F {
-  background: #402f50;
-  color: #ebc8ff;
+.F {
+  --sex: #ff91bf;
 }
-.avatar.M {
-  background: #183c44;
-  color: #95e4e6;
+.M {
+  --sex: #80baff;
+}
+.U {
+  --sex: #b6bfcc;
+}
+[data-theme="light"] .F {
+  --sex: #b82b69;
+}
+[data-theme="light"] .M {
+  --sex: #2260ae;
+}
+[data-theme="light"] .U {
+  --sex: #526073;
 }
 .empty {
   max-width: 440px;

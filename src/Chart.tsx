@@ -14,15 +14,7 @@ import {
 } from "lucide-react";
 import { type Tree, full, parseDate } from "./model";
 import { Avatar } from "./Photo";
-import {
-  bounds,
-  layout,
-  hiddenNodes,
-  W,
-  H,
-  dx,
-  type Direction,
-} from "./layout";
+import { bounds, layout, hiddenNodes, W, dx, type Direction } from "./layout";
 import "./chart.css";
 const directions = [
   ["Ascendientes", ChevronUp],
@@ -79,7 +71,7 @@ export function Chart({
     const target = graph.byId.get(id);
     const b = bounds(target ? [target] : shown.length ? shown : graph.nodes);
     const k = target
-      ? Math.min(el.clientWidth < 650 ? 1 : 1.05, (el.clientWidth - 60) / W)
+      ? Math.min(el.clientWidth < 650 ? 1 : 1.05, (el.clientWidth - 52) / W)
       : Math.max(
           0.001,
           Math.min(
@@ -93,14 +85,14 @@ export function Chart({
     // Al abrir junto a un extremo, deja sitio para la generación contigua.
     if (initial && target) {
       const roomX = Math.max(0, (el.clientWidth - W * k) / 2 - 42);
-      const roomY = Math.max(0, (el.clientHeight - H * k) / 2 - 40);
+      const roomY = Math.max(0, (el.clientHeight - target.height * k) / 2 - 40);
       if (target.x === box.left && box.width > W)
         x -= Math.min(roomX, (dx * k) / 2);
       if (target.x + W === box.left + box.width && box.width > W)
         x += Math.min(roomX, (dx * k) / 2);
-      const shiftY = Math.min(roomY, ((box.height - H) * k) / 2);
+      const shiftY = Math.min(roomY, ((box.height - target.height) * k) / 2);
       if (target.y === box.top) y -= shiftY;
-      if (target.y + H === box.top + box.height) y += shiftY;
+      if (target.y + target.height === box.top + box.height) y += shiftY;
     }
     const before = view,
       now = performance.now();
@@ -145,7 +137,7 @@ export function Chart({
     frame(
       t.people.length > 30 ||
         (el.clientWidth - 78) / box.width < 0.72 ||
-        (el.clientHeight - 70) / box.height < 0.72
+        (el.clientHeight - 70) / box.height < 0.65
         ? current.p.id
         : "",
       true,
@@ -188,7 +180,7 @@ export function Chart({
         .filter((id) => !hidden.has(id))
         .map((id) => {
           const a = graph.byId.get(id)!;
-          const y = a.y + H + 65;
+          const y = a.y + a.height + 65;
           return {
             key: id + ":" + child.p.id,
             ids: [id, child.p.id],
@@ -196,7 +188,7 @@ export function Chart({
               "M" +
               (a.x + W / 2) +
               " " +
-              (a.y + H) +
+              (a.y + a.height) +
               "V" +
               y +
               "H" +
@@ -213,7 +205,7 @@ export function Chart({
       view.k < 0.18 ||
       ((n.x + W) * view.k + view.x > -280 &&
         n.x * view.k + view.x < view.w + 280 &&
-        (n.y + H) * view.k + view.y > -200 &&
+        (n.y + n.height) * view.k + view.y > -200 &&
         n.y * view.k + view.y < view.h + 200),
   );
   const visibleIds = new Set(visible.map((n) => n.p.id));
@@ -247,14 +239,14 @@ export function Chart({
                   <title>{w.label}</title>
                   <path
                     d={w.path}
-                    strokeDasharray={w.adopted ? "7 5" : undefined}
+                    strokeDasharray={w.adopted || w.former ? "7 5" : undefined}
                   />
                   {w.dot && <circle cx={w.dot[0]} cy={w.dot[1]} r="4" />}
                 </g>
               ),
             )}
           </svg>
-          {visible.map(({ p, x, y }) => {
+          {visible.map(({ p, x, y, height }) => {
             const mine = p.id === t.me,
               active = p.id === highlighted;
             const name = full(p);
@@ -279,14 +271,14 @@ export function Chart({
                 className={
                   "node" + (active ? " chosen" : "") + (mine ? " mine" : "")
                 }
-                style={{ left: x, top: y, width: W, height: H }}
+                style={{ left: x, top: y, width: W, height }}
                 onPointerEnter={(event) => {
                   if (event.pointerType === "mouse") mark(p.id);
                 }}
                 onPointerLeave={() => mark("")}
               >
                 <button
-                  className="card"
+                  className={"card " + p.sex}
                   title={name}
                   aria-label={name}
                   aria-current={active ? "true" : undefined}
@@ -297,7 +289,7 @@ export function Chart({
                       <Avatar p={p} />
                       <div>
                         <strong
-                          className={name.length > 34 ? "long" : undefined}
+                          className={name.length > 42 ? "long" : undefined}
                         >
                           {name}
                         </strong>
@@ -307,7 +299,7 @@ export function Chart({
                     </>
                   )}
                 </button>
-                {view.k >= 0.35 &&
+                {view.k >= 0.18 &&
                   directions.map(([d, Icon]) => {
                     if (!graph.rel.get(p.id)![d].size) return null;
                     const closed = folds.some(

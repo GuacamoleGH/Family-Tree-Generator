@@ -1,6 +1,6 @@
-import { type Tree, full, active } from "./model";
+import { type Tree, active } from "./model";
 import { exportGed } from "./gedcom";
-import { layout, bounds, W, H } from "./layout";
+import { layout, bounds, W } from "./layout";
 import { kinship } from "./kinship";
 import { picture } from "./Photo";
 export const formats = [
@@ -76,7 +76,7 @@ async function printTree(t: Tree, pdf: boolean) {
   for (const w of wires) {
     c.lineWidth = 2;
     c.strokeStyle = w.pair ? "#be5672" : "#60758b";
-    c.setLineDash(w.adopted || w.pair ? [6, 4] : []);
+    c.setLineDash(w.adopted || w.former ? [6, 4] : []);
     c.stroke(new Path2D(w.path));
     if (w.dot) {
       c.fillStyle = c.strokeStyle;
@@ -86,25 +86,27 @@ async function printTree(t: Tree, pdf: boolean) {
     }
   }
   c.setLineDash([]);
-  for (const { x, y, p } of nodes) {
+  for (const { x, y, p, height } of nodes) {
     c.fillStyle = "white";
     c.strokeStyle = p.id === t.me ? "#047857" : "#b3c3cf";
     c.beginPath();
-    c.roundRect(x, y, W, H, 14);
+    c.roundRect(x, y, W, height, 14);
     c.fill();
     c.stroke();
     c.fillStyle = "#11202e";
     c.font = "bold 16px sans-serif";
-    c.fillText(full(p), x + 12, y + 30, W - 24);
-    c.font = "14px sans-serif";
+    const surnames = [p.first, p.second].filter(Boolean).join(" ");
+    c.fillText(p.name, x + 12, y + 30, W - 24);
+    c.fillText(surnames, x + 12, y + 53, W - 24);
+    c.font = "16px sans-serif";
     c.fillStyle = "#047857";
-    c.fillText(labels.get(p.id) || "", x + 12, y + 57, W - 24);
+    c.fillText(labels.get(p.id) || "", x + 12, y + 92, W - 24);
     c.fillStyle = "#546373";
-    c.font = "13px sans-serif";
+    c.font = "15px sans-serif";
     c.fillText(
       [p.birth, p.death].filter(Boolean).join(" – "),
       x + 12,
-      y + 82,
+      y + 121,
       W - 24,
     );
   }
