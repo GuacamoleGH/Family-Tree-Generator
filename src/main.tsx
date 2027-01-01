@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import {
+  X,
   Sun,
   Moon,
   TreeDeciduous,
@@ -82,7 +83,17 @@ function App() {
             aria-label="Mi cuenta"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2>Mi cuenta</h2>
+            <div className="row">
+              <h2>Mi cuenta</h2>
+              <div className="spacer" />
+              <button
+                className="icon"
+                aria-label="Cerrar panel de cuenta"
+                onClick={() => setAccount(false)}
+              >
+                <X />
+              </button>
+            </div>
             <p>{user.email}</p>
             <UsernameSettings key={user.id} current={user.username || ""} />
             <button onClick={() => pb.authStore.clear()}>
@@ -90,7 +101,7 @@ function App() {
               Cerrar sesión
             </button>
             <button
-              className="danger"
+              className="danger deleteAccount"
               onClick={async () => {
                 if (
                   prompt(
@@ -109,7 +120,6 @@ function App() {
               <Trash2 />
               Borrar mi cuenta
             </button>
-            <button onClick={() => setAccount(false)}>Volver</button>
           </section>
         </div>
       )}

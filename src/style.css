@@ -218,6 +218,11 @@ select,
   font-weight: 400;
   font-size: 1rem;
 }
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 input:focus,
 textarea:focus,
 select:focus,

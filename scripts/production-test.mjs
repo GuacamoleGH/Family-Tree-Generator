@@ -229,7 +229,7 @@ await run("false", async () => {
     await page.getByPlaceholder("Tu correo o usuario").fill(email);
     await page.getByPlaceholder("Tu contraseña").fill(password);
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
-    await page.getByLabel("Archivos").click();
+    await page.getByRole("button", { name: "Importar / Exportar" }).click();
     const file = page.waitForEvent("download");
     await page.getByText("ZIP con fotos").click();
     const data = unzipSync(readFileSync(await (await file).path()));

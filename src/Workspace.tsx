@@ -27,7 +27,7 @@ import { Avatar } from "./Photo";
 import "./work.css";
 import { Import } from "./Import";
 import { exportData, formats } from "./exports";
-import { FolderOpen, Upload } from "lucide-react";
+
 import { kinship } from "./kinship";
 import { Chart } from "./Chart";
 type Panel = Action | "Ficha" | "Papelera" | "Importar";
@@ -162,6 +162,7 @@ export function Workspace() {
     select("");
     P("Persona");
   }
+  const hasPeople = t.people.length > 0;
   const matches = query
     ? t.people
         .filter((p) => normalize(full(p)).includes(normalize(query)))
@@ -175,88 +176,88 @@ export function Workspace() {
         Q("");
       }}
     >
-      <div className="tools" inert={!!panel || saving}>
-        <div
-          className="search"
-          onClick={(e) => {
-            e.stopPropagation();
-            M(false);
-          }}
-        >
-          <div className="field">
-            <Search />
-            <input
-              aria-label="Buscar persona"
-              placeholder="Buscar persona"
-              value={query}
-              onChange={(e) => {
-                M(false);
-                Q(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && matches.length) center(matches[0].id);
-              }}
-            />
-            {query && (
-              <button
-                className="icon"
-                aria-label="Borrar búsqueda"
-                onClick={() => Q("")}
-              >
-                <X />
-              </button>
-            )}
-          </div>
-          {query && (
-            <div className="results">
-              {matches.length ? (
-                matches.map((p) => (
-                  <button key={p.id} onClick={() => center(p.id)}>
-                    <span>{full(p)}</span> <small>{p.birth}</small>
-                  </button>
-                ))
-              ) : (
-                <p>Sin resultados</p>
+      <div
+        className={"tools" + (hasPeople ? "" : " emptyTools")}
+        inert={!!panel || saving}
+      >
+        {hasPeople && (
+          <div
+            className="search"
+            onClick={(e) => {
+              e.stopPropagation();
+              M(false);
+            }}
+          >
+            <div className="field">
+              <Search />
+              <input
+                aria-label="Buscar persona"
+                placeholder="Buscar persona"
+                value={query}
+                onChange={(e) => {
+                  M(false);
+                  Q(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && matches.length)
+                    center(matches[0].id);
+                }}
+              />
+              {query && (
+                <button
+                  className="icon"
+                  aria-label="Borrar búsqueda"
+                  onClick={() => Q("")}
+                >
+                  <X />
+                </button>
               )}
             </div>
-          )}
-        </div>
-        <small className="wide">
-          {t.people.length} {t.people.length === 1 ? "persona" : "personas"}
-        </small>
+            {query && (
+              <div className="results">
+                {matches.length ? (
+                  matches.map((p) => (
+                    <button key={p.id} onClick={() => center(p.id)}>
+                      <span>{full(p)}</span> <small>{p.birth}</small>
+                    </button>
+                  ))
+                ) : (
+                  <p>Sin resultados</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         <div className="spacer" />
-        <div
-          style={{ position: "relative" }}
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="fileMenu" onClick={(e) => e.stopPropagation()}>
           <button
             disabled={rev < 0 || exporting}
             aria-expanded={menu}
             title="Importar y exportar"
-            aria-label="Archivos"
-            className="icon"
+            className="fileTrigger"
             onClick={() => {
               Q("");
               M(!menu);
             }}
           >
-            <FolderOpen />
+            Importar / Exportar
           </button>
           {menu && (
             <div className="dropdown">
+              <h3>Importar</h3>
               <button
                 onClick={() => {
                   P("Importar");
                   M(false);
                 }}
               >
-                <Upload />
                 Importar GEDCOM
               </button>
               <h3>Exportar</h3>
               {formats.map((f) => (
                 <button
                   key={f}
+                  disabled={!hasPeople}
                   onClick={async () => {
                     M(false);
                     setExporting(true);
@@ -276,32 +277,38 @@ export function Workspace() {
             </div>
           )}
         </div>
-        <button
-          className="icon"
-          disabled={!canUndo}
-          aria-label="Deshacer"
-          title="Deshacer última acción"
-          onClick={() => commit()}
-        >
-          <Undo2 />
-        </button>
-        <button
-          className="icon"
-          aria-label="Papelera"
-          title="Papelera"
-          onClick={() => P("Papelera")}
-        >
-          <Trash2 />
-        </button>
-        <button
-          className="primary"
-          aria-label="Añadir persona"
-          disabled={rev < 0}
-          onClick={add}
-        >
-          <Plus />
-          <span className="wide">Añadir persona</span>
-        </button>
+        {hasPeople && (
+          <>
+            <button
+              className="toolAction"
+              disabled={!canUndo}
+              aria-label="Deshacer"
+              title="Deshacer última acción"
+              onClick={() => commit()}
+            >
+              <Undo2 />
+              <span>Deshacer</span>
+            </button>
+            <button
+              className="toolAction"
+              aria-label="Papelera"
+              title="Ver y recuperar personas eliminadas"
+              onClick={() => P("Papelera")}
+            >
+              <Trash2 />
+              <span>Papelera</span>
+            </button>
+            <button
+              className="addPerson"
+              aria-label="Añadir persona"
+              disabled={rev < 0}
+              onClick={add}
+            >
+              <Plus />
+              <span className="wide">Añadir persona</span>
+            </button>
+          </>
+        )}
       </div>
       {loadError ? (
         <section className="empty stack">
@@ -319,6 +326,11 @@ export function Workspace() {
           <button className="link" onClick={() => P("Importar")}>
             Importar GEDCOM
           </button>
+          {tree.people.some((p) => p.deleted) && (
+            <button className="link" onClick={() => P("Papelera")}>
+              Recuperar personas eliminadas
+            </button>
+          )}
         </section>
       ) : (
         <Chart

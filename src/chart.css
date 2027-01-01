@@ -39,6 +39,9 @@
 .wires .couple {
   stroke: #cd7393;
 }
+[data-theme="light"] .wires .couple {
+  stroke: #b44c76;
+}
 .wires .lit:not(.couple) {
   stroke: var(--selection);
   stroke-width: 3;
@@ -105,11 +108,10 @@
 }
 .kin {
   color: var(--fg);
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
-.card:has(.long) .kin,
-.card:has(small) .kin {
-  -webkit-line-clamp: 1;
+.card:has(.long) .kin {
+  -webkit-line-clamp: 2;
 }
 .mine .card {
   background: color-mix(in srgb, var(--accent) 8%, var(--card));

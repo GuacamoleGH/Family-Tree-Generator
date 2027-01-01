@@ -293,7 +293,17 @@ export function Chart({
                         >
                           {name}
                         </strong>
-                        {label && <span className="kin">{label}</span>}
+                        {label && (
+                          <span className="kin" title={label}>
+                            {/* La ficha conserva la ruta de parentesco completa. */}
+                            {
+                              label.split(
+                                / \((?:progenitor|descendiente|expareja|pareja) de /,
+                                1,
+                              )[0]
+                            }
+                          </span>
+                        )}
                         {status && <small>{status}</small>}
                       </div>
                     </>

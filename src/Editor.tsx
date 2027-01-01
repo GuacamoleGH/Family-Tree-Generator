@@ -33,6 +33,8 @@ export function Editor({
       ? { ...base!, placeholder: false }
       : {
           ...fresh(),
+          status:
+            !t.people.length && action === "Persona" ? "alive" : "unknown",
           sex: action === "Madre" ? "F" : action === "Padre" ? "M" : "U",
         },
   );
@@ -239,21 +241,18 @@ export function Editor({
               </select>
             </label>
           </div>
-          <small>
-            Fechas admitidas — 1890, 03/1890 o 14/03/1890. Puedes añadir
-            «hacia», «antes de» o «después de».
-          </small>
           <div className="two">
-            {input("birth", "Nacimiento", "", "Hacia 1890")}
+            {input("birth", "Nacimiento")}
             {input("birthPlace", "Lugar de nacimiento")}
           </div>
+          <small className="dateHint">Ej.: 1890, 03/1890 o hacia 1890</small>
           {p.status === "dead" && (
             <div className="two">
               {input("death", "Defunción")}
               {input("deathPlace", "Lugar de defunción")}
             </div>
           )}
-          <Crop onChange={blob} />
+          <Crop onChange={blob} person={p} />
           {p.photo && (
             <button
               type="button"
@@ -262,7 +261,7 @@ export function Editor({
               Quitar foto anterior
             </button>
           )}
-          <label>
+          <label className="notes">
             Notas
             <textarea
               rows={3}

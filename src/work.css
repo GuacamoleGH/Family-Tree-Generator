@@ -15,7 +15,7 @@
   background: var(--base);
   border-bottom: 1px solid var(--line);
   position: relative;
-  z-index: 3;
+  z-index: 6;
 }
 .search {
   width: min(340px, 32vw);
@@ -28,8 +28,38 @@
 .tools .dropdown {
   width: 222px;
   left: auto;
-  right: -60px;
+  right: 0;
   max-height: calc(100dvh - 135px);
+}
+
+.fileMenu {
+  position: relative;
+}
+.tools .fileTrigger,
+.tools .toolAction {
+  padding: 8px;
+  gap: 6px;
+  border-color: transparent;
+  background: none;
+}
+.tools .toolAction {
+  color: var(--muted);
+}
+.tools .addPerson {
+  color: var(--accent);
+  background: none;
+  padding: 8px 12px;
+  gap: 6px;
+}
+.tools .fileTrigger:hover,
+.tools .toolAction:enabled:hover,
+.fileTrigger[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--card);
+}
+.dropdown h3:first-child {
+  border: 0;
+  padding-top: 5px;
 }
 .dropdown h3 {
   font-size: 12px;
@@ -284,7 +314,7 @@ input[type="checkbox"] {
   .tools .wide {
     display: none;
   }
-  .tools .primary {
+  .tools .addPerson {
     padding: 0;
     width: 44px;
   }
@@ -308,13 +338,94 @@ input[type="checkbox"] {
   .search .field:has(button) > svg {
     display: none;
   }
-  .tools .dropdown {
-    right: -86px;
-  }
+
   .tools .spacer {
     display: none;
   }
   .notice {
     width: 90vw;
+  }
+}
+.dateHint {
+  margin-top: -10px;
+}
+.notes,
+.notes textarea {
+  width: 100%;
+  align-self: stretch;
+}
+.deleteAccount {
+  margin-top: 24px;
+}
+@media (min-width: 1000px) {
+  .tools {
+    position: absolute;
+    inset: 0 130px auto 148px;
+    height: var(--header);
+    padding: 0 8px;
+    background: transparent;
+    border: none;
+  }
+  .search {
+    min-width: 170px;
+    width: min(340px, 25vw);
+  }
+  .tools .fileTrigger,
+  .toolAction,
+  .addPerson {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 999px) {
+  .tools .toolAction {
+    width: 44px;
+    min-height: 44px;
+  }
+  .toolAction span {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .tools {
+    position: static;
+  }
+  .tools.emptyTools {
+    display: contents;
+  }
+  .tools .fileTrigger {
+    padding: 0 4px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .fileMenu {
+    position: absolute;
+    top: calc((var(--header) - 44px) / 2);
+    right: 110px;
+    z-index: 7;
+  }
+  .tools .dropdown {
+    right: -84px;
+  }
+  .tools .addPerson {
+    min-height: 44px;
+  }
+  .brand {
+    font-size: 20px;
+    gap: 6px;
+  }
+  .brand svg {
+    width: 25px;
+  }
+  .search {
+    z-index: 6;
+  }
+}
+@media (max-width: 350px) {
+  .brand svg {
+    display: none;
+  }
+  .tools .fileTrigger {
+    font-size: 12px;
   }
 }

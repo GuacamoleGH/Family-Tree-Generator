@@ -128,7 +128,11 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
   await seed(page, demo());
   await page.locator(".card").filter({ hasText: "Inés López" }).click();
   await page.getByText("Editar", { exact: true }).click();
-  await page.locator("input[type=file]").setInputFiles({
+  const picker = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Elegir foto" }).click();
+  await (
+    await picker
+  ).setFiles({
     name: "foto.png",
     mimeType: "image/png",
     buffer: Buffer.from(
@@ -148,7 +152,7 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
     "GEDCOM 5.5.1",
     "GEDCOM 7",
   ]) {
-    await page.getByLabel("Archivos").click();
+    await page.getByRole("button", { name: "Importar / Exportar" }).click();
     const download = page.waitForEvent("download", { timeout: 6000 });
     await page.getByText(name, { exact: true }).click();
     file = await readFile(await (await download).path());
@@ -163,7 +167,7 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
     if (name.includes("GEDCOM"))
       expect(importGed(file.toString()).tree.people.length).toBe(9);
   }
-  await page.getByLabel("Archivos").click();
+  await page.getByRole("button", { name: "Importar / Exportar" }).click();
   await page.getByText("Importar GEDCOM").click();
   await page
     .locator("input[type=file]")
@@ -171,9 +175,13 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
   await expect(page.getByText("Posibles duplicados (9)")).toBeVisible();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Importar GEDCOM" }).click();
-  await expect(page.getByText("18 personas", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByPlaceholder("Buscar persona").fill("Inés");
+  await expect(page.locator(".results button")).toHaveCount(2);
   await page.getByLabel("Deshacer").click();
-  await expect(page.getByText("9 personas", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Cambios guardados");
+  await page.getByPlaceholder("Buscar persona").fill("Inés");
+  await expect(page.locator(".results button")).toHaveCount(1);
 });
 test("Navegación real con mil fichas", async ({ page }) => {
   await seed(page, complex(1000));

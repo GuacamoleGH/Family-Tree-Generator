@@ -19,6 +19,9 @@ test("Registro, tema y acceso con correo o nombre de usuario", async ({
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByLabel("Mi cuenta").click();
+  await page.getByLabel("Cerrar panel de cuenta").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByLabel("Mi cuenta").click();
   const username = page.getByRole("textbox", { name: "Nombre de usuario" });
   await expect(username).toHaveValue("árbol_12");
   const login = async (identity: string) => {
@@ -36,6 +39,32 @@ test("Registro, tema y acceso con correo o nombre de usuario", async ({
   await login("RAMA.SUR");
   await expect(username).toHaveValue("rama.sur");
   await login(email);
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByLabel("Cerrar panel de cuenta").click();
+  await page.route(
+    "**/api/collections/trees/records*",
+    (route) => route.abort(),
+    { times: 1 },
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Volver a intentar" }).click();
+  await page.getByRole("button", { name: "Crear mi ficha" }).click();
+  await page.getByLabel("Nombre *").fill("Elena");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Añadir persona" })
+    .click();
+  await page.locator(".mine .card").click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Eliminar persona" }).click();
+  await page
+    .getByRole("button", { name: "Recuperar personas eliminadas" })
+    .click();
+  await page.getByRole("button", { name: "Recuperar a Elena" }).click();
+  await expect(page.locator(".card strong")).toHaveText("Elena");
+  await page.getByLabel("Mi cuenta").click();
   await page.getByText("Cerrar sesión").click();
   await page.getByPlaceholder("Tu correo o usuario").fill("rama.sur");
   await page.getByText("¿Has olvidado tu contraseña?").click();

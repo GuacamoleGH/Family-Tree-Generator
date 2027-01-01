@@ -47,7 +47,14 @@ export async function upload(blob: Blob) {
   const photo = await pb.collection("photos").create(data);
   return { id: photo.id, file: photo.image as string };
 }
-export function Crop({ onChange }: { onChange: (b: Blob | null) => void }) {
+export function Crop({
+  onChange,
+  person,
+}: {
+  onChange: (b: Blob | null) => void;
+  person: Person;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
   const [image, set] = useState<ImageBitmap>();
   const [zoom, Z] = useState(1),
     [x, X] = useState(50),
@@ -86,14 +93,21 @@ export function Crop({ onChange }: { onChange: (b: Blob | null) => void }) {
   }, [image, x, y, zoom, onChange]);
   return (
     <>
-      <label>
-        Foto
+      <div className="row">
+        {!image && person.photo && <Avatar p={person} />}
+        <button type="button" onClick={() => picker.current?.click()}>
+          Elegir foto
+        </button>
         <input
+          hidden
+          ref={picker}
+          aria-label="Foto"
           type="file"
           accept="image/png,image/jpeg,image/webp"
           onChange={async (e) => {
             const f = e.target.files?.[0];
             if (!f) return;
+            e.target.value = "";
             if (
               f.size > 10000000 ||
               !["image/png", "image/jpeg", "image/webp"].includes(f.type)
@@ -108,10 +122,15 @@ export function Crop({ onChange }: { onChange: (b: Blob | null) => void }) {
             }
           }}
         />
-      </label>
+      </div>
       {image && (
         <div className="crop">
-          <canvas width="640" height="640" ref={ref} />
+          <canvas
+            aria-label="Vista previa de la foto"
+            width="640"
+            height="640"
+            ref={ref}
+          />
           <div>
             <label>
               Zoom
