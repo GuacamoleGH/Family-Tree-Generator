@@ -14,22 +14,25 @@ test("Registro, tema y acceso con correo o nombre de usuario", async ({
   await field.fill("Árbol_12");
   await page.getByPlaceholder("Mínimo 10 caracteres").fill(password);
   await page.getByRole("button", { name: "Crear cuenta" }).click();
-  await expect(page.getByLabel("Mi cuenta")).toBeVisible();
+  await expect(page.getByLabel("Menú de usuario")).toBeVisible();
   await page.getByLabel("Cambiar tema").click();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.getByLabel("Mi cuenta").click();
+  await page.getByLabel("Menú de usuario").click();
+  await page.getByRole("button", { name: "Mi cuenta" }).click();
   await page.getByLabel("Cerrar panel de cuenta").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByLabel("Mi cuenta").click();
+  await page.getByLabel("Menú de usuario").click();
+  await page.getByRole("button", { name: "Mi cuenta" }).click();
   const username = page.getByRole("textbox", { name: "Nombre de usuario" });
   await expect(username).toHaveValue("árbol_12");
   const login = async (identity: string) => {
-    await page.getByText("Cerrar sesión").click();
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
     await page.getByLabel("Correo o nombre de usuario").fill(identity);
     await page.locator('input[autocomplete="current-password"]').fill(password);
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
-    await page.getByLabel("Mi cuenta").click();
+    await page.getByLabel("Menú de usuario").click();
+    await page.getByRole("button", { name: "Mi cuenta" }).click();
     await expect(page.getByText(email)).toBeVisible();
   };
   await login("ÁRBOL_12");
@@ -59,13 +62,14 @@ test("Registro, tema y acceso con correo o nombre de usuario", async ({
   await page.locator(".mine .card").click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Eliminar persona" }).click();
-  await page
-    .getByRole("button", { name: "Recuperar personas eliminadas" })
-    .click();
+  await expect(page.getByText("Crear mi ficha")).toBeVisible();
+  await page.getByLabel("Menú de usuario").click();
+  await page.getByRole("button", { name: "Papelera" }).click();
   await page.getByRole("button", { name: "Recuperar a Elena" }).click();
   await expect(page.locator(".card strong")).toHaveText("Elena");
-  await page.getByLabel("Mi cuenta").click();
-  await page.getByText("Cerrar sesión").click();
+  await page.getByLabel("Menú de usuario").click();
+  await page.getByRole("button", { name: "Mi cuenta" }).click();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await page.getByLabel("Correo o nombre de usuario").fill("rama.sur");
   await page.getByText("¿Has olvidado tu contraseña?").click();
   await expect(page.getByPlaceholder("tu@correo.com")).toHaveValue("");

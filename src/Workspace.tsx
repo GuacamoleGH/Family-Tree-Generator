@@ -1,3 +1,5 @@
+import { Download, Upload, Settings, UserRound, LogOut } from "lucide-react";
+import { logout } from "./session";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X, Search, Plus, Trash2, Pencil, Undo2, Star } from "lucide-react";
 import { pb, errorText } from "./api";
@@ -24,8 +26,15 @@ import { exportData, formats } from "./exports";
 
 import { kinship } from "./kinship";
 import { Chart } from "./Chart";
-type Panel = Action | "Ficha" | "Papelera" | "Importar";
-export function Workspace({ longDates = false }: { longDates?: boolean }) {
+type Panel = Action | "Ajustes" | "Ficha" | "Papelera" | "Importar";
+export function Workspace({ account }: { account: () => void }) {
+  const key = "raices-" + pb.authStore.record!.id;
+  const [longDates, setLong] = useState(
+    localStorage.getItem(key + "-dates") === "long",
+  );
+  const [dots, setDots] = useState(
+    localStorage.getItem(key + "-dots") === "true",
+  );
   const [tree, set] = useState<Tree>(empty),
     [rev, R] = useState(-1),
     [canUndo, U] = useState(false);
@@ -168,12 +177,50 @@ export function Workspace({ longDates = false }: { longDates?: boolean }) {
     : [];
   return (
     <main
-      className="workspace"
+      className={"workspace" + (dots ? " dotted" : "")}
       onClick={() => {
         M(false);
         Q("");
       }}
     >
+      <div
+        className="userMenu dropdown"
+        id="user-menu"
+        popover="auto"
+        onClick={(e) => e.currentTarget.hidePopover()}
+      >
+        <button onClick={account}>
+          <UserRound />
+          Mi cuenta
+        </button>
+        <button onClick={() => P("Ajustes")}>
+          <Settings />
+          Ajustes
+        </button>
+        {hasPeople && (
+          <button
+            className="mobileOnly"
+            disabled={!canUndo}
+            onClick={() => commit()}
+          >
+            <Undo2 />
+            Deshacer
+          </button>
+        )}
+        {(hasPeople || tree.people.some((p) => p.deleted)) && (
+          <button
+            className={hasPeople ? "mobileOnly" : ""}
+            onClick={() => P("Papelera")}
+          >
+            <Trash2 />
+            Papelera
+          </button>
+        )}
+        <button onClick={logout}>
+          <LogOut />
+          Cerrar sesión
+        </button>
+      </div>
       <div
         className={"tools" + (hasPeople ? "" : " emptyTools")}
         inert={!!panel || saving}
@@ -216,7 +263,8 @@ export function Workspace({ longDates = false }: { longDates?: boolean }) {
                 {matches.length ? (
                   matches.map((p) => (
                     <button key={p.id} onClick={() => center(p.id)}>
-                      <span>{full(p)}</span> <small>{p.birth}</small>
+                      <span>{full(p)}</span>{" "}
+                      <small>{displayDate(p.birth, longDates)}</small>
                     </button>
                   ))
                 ) : (
@@ -227,54 +275,61 @@ export function Workspace({ longDates = false }: { longDates?: boolean }) {
           </div>
         )}
         <div className="spacer" />
-        <div className="fileMenu" onClick={(e) => e.stopPropagation()}>
-          <button
-            disabled={rev < 0 || exporting}
-            aria-expanded={menu}
-            title="Importar y exportar"
-            className="fileTrigger"
-            onClick={() => {
-              Q("");
-              M(!menu);
-            }}
-          >
-            Importar / Exportar
-          </button>
-          {menu && (
-            <div className="dropdown">
-              <h3>Importar</h3>
-              <button
-                onClick={() => {
-                  P("Importar");
-                  M(false);
-                }}
-              >
-                Importar GEDCOM
-              </button>
-              <h3>Exportar</h3>
-              {formats.map((f) => (
-                <button
-                  key={f}
-                  disabled={!hasPeople}
-                  onClick={async () => {
-                    M(false);
-                    setExporting(true);
-                    N("");
-                    try {
-                      await exportData(f, tree);
-                    } catch (e) {
-                      N(errorText(e));
-                    } finally {
-                      setExporting(false);
-                    }
-                  }}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {hasPeople && (
+          <div className="fileMenu" onClick={(e) => e.stopPropagation()}>
+            <button
+              className="fileTrigger"
+              aria-label="Importar"
+              title="Importar GEDCOM"
+              onClick={() => {
+                M(false);
+                Q("");
+                P("Importar");
+              }}
+            >
+              <Upload />
+              <span>Importar</span>
+            </button>
+            <button
+              disabled={rev < 0 || exporting || !hasPeople}
+              aria-expanded={menu}
+              title="Exportar"
+              aria-label="Exportar"
+              className="fileTrigger"
+              onClick={() => {
+                Q("");
+                M(!menu);
+              }}
+            >
+              <Download />
+              <span>Exportar</span>
+            </button>
+            {menu && (
+              <div className="dropdown">
+                {formats.map((f) => (
+                  <button
+                    key={f}
+                    disabled={!hasPeople}
+                    onClick={async () => {
+                      M(false);
+                      setExporting(true);
+                      N("");
+                      try {
+                        await exportData(f, tree);
+                      } catch (e) {
+                        N(errorText(e));
+                      } finally {
+                        setExporting(false);
+                      }
+                    }}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {hasPeople && (
           <>
             <button
@@ -324,11 +379,6 @@ export function Workspace({ longDates = false }: { longDates?: boolean }) {
           <button className="link" onClick={() => P("Importar")}>
             Importar GEDCOM
           </button>
-          {tree.people.some((p) => p.deleted) && (
-            <button className="link" onClick={() => P("Papelera")}>
-              Recuperar personas eliminadas
-            </button>
-          )}
         </section>
       ) : (
         <Chart
@@ -362,17 +412,19 @@ export function Workspace({ longDates = false }: { longDates?: boolean }) {
           >
             <div className="row">
               <h2 id="panel-title">
-                {panel === "Persona" && !hasPeople
-                  ? "Crear mi ficha"
-                  : panel === "Importar"
-                    ? "Importar GEDCOM"
-                    : panel === "Ficha"
-                      ? "Ficha"
-                      : panel === "Editar"
-                        ? "Editar persona"
-                        : panel === "Papelera"
-                          ? "Papelera"
-                          : "Añadir " + panel.toLowerCase()}
+                {panel === "Ajustes"
+                  ? "Ajustes"
+                  : panel === "Persona" && !hasPeople
+                    ? "Crear mi ficha"
+                    : panel === "Importar"
+                      ? "Importar GEDCOM"
+                      : panel === "Ficha"
+                        ? "Ficha"
+                        : panel === "Editar"
+                          ? "Editar persona"
+                          : panel === "Papelera"
+                            ? "Papelera"
+                            : "Añadir " + panel.toLowerCase()}
               </h2>
               <div className="spacer" />
               <button
@@ -384,7 +436,38 @@ export function Workspace({ longDates = false }: { longDates?: boolean }) {
                 <X />
               </button>
             </div>
-            {panel === "Importar" ? (
+            {panel === "Ajustes" ? (
+              <>
+                <label>
+                  Fondo del árbol
+                  <select
+                    value={dots ? "dots" : "plain"}
+                    onChange={(e) => {
+                      const on = e.target.value === "dots";
+                      setDots(on);
+                      localStorage.setItem(key + "-dots", String(on));
+                    }}
+                  >
+                    <option value="plain">Sin puntos</option>
+                    <option value="dots">Con puntos</option>
+                  </select>
+                </label>
+                <label>
+                  Formato de fecha
+                  <select
+                    value={longDates ? "long" : "short"}
+                    onChange={(e) => {
+                      setLong(e.target.value === "long");
+                      localStorage.setItem(key + "-dates", e.target.value);
+                    }}
+                  >
+                    <option value="short">10/11/2006</option>
+                    <option value="long">10 de noviembre de 2006</option>
+                  </select>
+                </label>
+                <small>Estos ajustes se guardan en este navegador.</small>
+              </>
+            ) : panel === "Importar" ? (
               <Import tree={tree} save={save} />
             ) : panel === "Papelera" ? (
               <>

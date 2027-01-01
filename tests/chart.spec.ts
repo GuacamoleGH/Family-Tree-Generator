@@ -93,19 +93,28 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
   await page.waitForTimeout(380);
   await page.screenshot({ path: ".tmp/tree.png", animations: "disabled" });
   await expect(page.locator(".children")).toHaveCount(3);
-  const mother=page.getByRole("button",{name:"Claudia Ruiz",exact:true});
+  const mother = page.getByRole("button", {
+    name: "Claudia Ruiz",
+    exact: true,
+  });
   await mother.hover();
-  const arrow=page.getByLabel("Ocultar parejas de Claudia Ruiz");
-  await expect(arrow).toHaveCSS("opacity","1");
-  expect((await arrow.boundingBox())!.x).toBeLessThan((await mother.boundingBox())!.x);
+  const arrow = page.getByLabel("Ocultar parejas de Claudia Ruiz");
+  await expect(arrow).toHaveCSS("opacity", "1");
+  expect((await arrow.boundingBox())!.x).toBeLessThan(
+    (await mother.boundingBox())!.x,
+  );
   await expect(page.getByLabel("Añadir madre a Claudia Ruiz")).toHaveCount(0);
   await expect(page.getByLabel("Añadir padre a Claudia Ruiz")).toHaveCount(0);
   await arrow.click();
-  await page.mouse.move(1,1);
+  await page.mouse.move(1, 1);
   await page.getByLabel("Mostrar parejas de Claudia Ruiz").click();
-  await page.getByLabel("Ocultar descendientes de Javier López y Claudia Ruiz").click();
+  await page
+    .getByLabel("Ocultar descendientes de Javier López y Claudia Ruiz")
+    .click();
   await expect(page.locator(".card")).toHaveCount(7);
-  await page.getByLabel("Mostrar descendientes de Javier López y Claudia Ruiz").click();
+  await page
+    .getByLabel("Mostrar descendientes de Javier López y Claudia Ruiz")
+    .click();
   const positions = () =>
     page
       .locator(".card")
@@ -169,7 +178,7 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
     "GEDCOM 5.5.1",
     "GEDCOM 7",
   ]) {
-    await page.getByRole("button", { name: "Importar / Exportar" }).click();
+    await page.getByRole("button", { name: "Exportar" }).click();
     const download = page.waitForEvent("download", { timeout: 6000 });
     await page.getByText(name, { exact: true }).click();
     file = await readFile(await (await download).path());
@@ -184,8 +193,7 @@ test("Recorte, miniatura privada, cinco descargas, importar y deshacer", async (
     if (name.includes("GEDCOM"))
       expect(importGed(file.toString()).tree.people.length).toBe(9);
   }
-  await page.getByRole("button", { name: "Importar / Exportar" }).click();
-  await page.getByText("Importar GEDCOM").click();
+  await page.getByRole("button", { name: "Importar", exact: true }).click();
   const gedPicker = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Elegir archivo GEDCOM" }).click();
   await (

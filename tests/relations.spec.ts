@@ -26,7 +26,14 @@ test("Pareja, filiación, desvincular, corregir y añadir un progenitor adoptivo
     .selectOption("F");
   await page.getByPlaceholder("DD/MM/AAAA o solo año").fill("10/11/2006");
   await dialog.getByText("Añadir persona").click();
+  await page.getByLabel("Menú de usuario").click();
+  await button("Ajustes").click();
+  await page.getByLabel("Fondo del árbol").selectOption("dots");
+  await page.getByLabel("Formato de fecha").selectOption("long");
+  await page.reload();
+  await expect(page.locator(".dotted .canvas")).toBeVisible();
   await button("Lara").click();
+  await expect(dialog.getByText("10 de noviembre de 2006")).toBeVisible();
   await expect(dialog.locator(".facts")).toContainText("años");
   await button("Añadir padre").click();
   await name.fill("Pablo");

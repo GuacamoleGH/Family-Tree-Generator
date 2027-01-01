@@ -14,9 +14,7 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   await expect(page.getByPlaceholder("Buscar persona")).toHaveCount(0);
   for (const name of ["Papelera", "Deshacer", "Añadir persona"])
     await expect(btn(name)).toHaveCount(0);
-  await btn("Importar / Exportar").tap();
-  await expect(page.locator(".dropdown button:disabled")).toHaveCount(5);
-  await btn("Importar / Exportar").tap();
+  await expect(btn("Exportar")).toHaveCount(0);
   await btn("Crear mi ficha").click();
   await expect(page.getByLabel("Estado")).toHaveValue("alive");
   await expect(btn("Elegir foto")).toBeVisible();
@@ -77,6 +75,7 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   page.once("dialog", (d) => d.accept());
   await btn("Eliminar persona").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await btn("Menú de usuario").tap();
   await btn("Papelera").click();
   await btn("Recuperar a Ana Soto").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -91,12 +90,14 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
     const session = await page.context().newCDPSession(page);
     for (const width of [1440, 1024, 768, 390, 360]) {
       await page.setViewportSize({ width, height: 800 });
-      await page.getByRole("button", { name: "Importar / Exportar" }).tap();
-      await expect(page.locator(".dropdown")).toBeInViewport({ ratio: 0.99 });
+      await page.getByRole("button", { name: "Exportar" }).tap();
+      await expect(page.locator(".fileMenu .dropdown")).toBeInViewport({
+        ratio: 0.99,
+      });
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(width);
-      await page.getByRole("button", { name: "Importar / Exportar" }).tap();
+      await page.getByRole("button", { name: "Exportar" }).tap();
     }
     const percent = async () =>
       parseInt(await page.locator(".zoomBar small").innerText());

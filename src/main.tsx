@@ -57,12 +57,12 @@ function App() {
         >
           {theme === "dark" ? <Sun /> : <Moon />}
         </button>
-        {user && (
+        {user && ready && !callback && (
           <button
             className="icon"
-            aria-label="Mi cuenta"
-            title="Mi cuenta"
-            onClick={() => setAccount(true)}
+            aria-label="Menú de usuario"
+            title="Menú de usuario"
+            popoverTarget="user-menu"
           >
             <UserRound />
           </button>
@@ -71,7 +71,7 @@ function App() {
       {!ready ? (
         <main className="center">Cargando…</main>
       ) : user && !callback ? (
-        <Workspace key={user.id} />
+        <Workspace key={user.id} account={() => setAccount(true)} />
       ) : (
         <Login />
       )}
@@ -100,26 +100,28 @@ function App() {
               <LogOut />
               Cerrar sesión
             </button>
-            <button
-              className="danger deleteAccount"
-              onClick={async () => {
-                if (
-                  prompt(
-                    "Se borrarán tu cuenta, todo el árbol y sus fotos de forma permanente. Escribe BORRAR para continuar.",
-                  ) === "BORRAR"
-                ) {
-                  try {
-                    await users.delete(user.id);
-                    pb.authStore.clear();
-                  } catch (e) {
-                    alert(errorText(e));
+            <div className="deleteAccount">
+              <button
+                className="danger"
+                onClick={async () => {
+                  if (
+                    prompt(
+                      "Se borrarán tu cuenta, todo el árbol y sus fotos de forma permanente. Escribe BORRAR para continuar.",
+                    ) === "BORRAR"
+                  ) {
+                    try {
+                      await users.delete(user.id);
+                      pb.authStore.clear();
+                    } catch (e) {
+                      alert(errorText(e));
+                    }
                   }
-                }
-              }}
-            >
-              <Trash2 />
-              Borrar mi cuenta
-            </button>
+                }}
+              >
+                <Trash2 />
+                Borrar mi cuenta
+              </button>
+            </div>
           </section>
         </div>
       )}

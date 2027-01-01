@@ -35,7 +35,7 @@ test("La sesión de móvil se mantiene entre pestañas y revoca el acceso al sal
   const other = await context.newPage();
   await other.goto("/");
   await expect(other.getByText("Crear mi ficha")).toBeVisible();
-  await reopened.getByLabel("Mi cuenta").tap();
+  await reopened.getByLabel("Menú de usuario").tap();
   const revoke = reopened.waitForResponse(
     (r) => r.request().method() === "DELETE",
   );

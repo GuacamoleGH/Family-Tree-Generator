@@ -33,11 +33,7 @@ assert.equal(example.REQUIRE_VERIFICATION, "true");
 assert.equal(example.APP_URL, "https://raices.guacamolegh.es");
 assert.equal(example.RAICES_PORT, "8192");
 assert.equal(example.RAICES_BIND_IP, "127.0.0.1");
-for (const name of [
-  "PB_ENCRYPTION_KEY",
-  "SMTP_PASSWORD",
-  "SMTP_USER",
-])
+for (const name of ["PB_ENCRYPTION_KEY", "SMTP_PASSWORD", "SMTP_USER"])
   assert.equal(example[name], "");
 const invalid = {
   PRODUCTION: ["", "false"],
@@ -226,7 +222,7 @@ await run("false", async () => {
     await page.getByLabel("Correo o nombre de usuario").fill(email);
     await page.locator('input[autocomplete="current-password"]').fill(password);
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
-    await page.getByRole("button", { name: "Importar / Exportar" }).click();
+    await page.getByRole("button", { name: "Exportar" }).click();
     const file = page.waitForEvent("download");
     await page.getByText("ZIP con fotos").click();
     const data = unzipSync(readFileSync(await (await file).path()));
