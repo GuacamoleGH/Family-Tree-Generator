@@ -1,19 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  X,
-  Search,
-  Plus,
-  Trash2,
-  Pencil,
-  Undo2,
-  Focus,
-  Star,
-} from "lucide-react";
+import { X, Search, Plus, Trash2, Pencil, Undo2, Star } from "lucide-react";
 import { pb, errorText } from "./api";
 import {
   active,
   empty,
   family,
+  missingParents,
   full,
   normalize,
   warnings,
@@ -45,12 +37,12 @@ export function Workspace() {
   const [saved, setSaved] = useState(false);
   const [loadError, setLoadError] = useState("");
   const overlay = useRef<HTMLDivElement>(null);
-  const [focus, F] = useState({ id: "" });
+  const [focus, F] = useState<{ id: string; panel?: boolean }>({ id: "" });
   const t = useMemo(() => active(tree), [tree]);
   const labels = useMemo(() => kinship(t), [t]);
   const problems = useMemo(() => warnings(t), [t]);
   const base = t.people.find((p) => p.id === selected);
-  const { near, byId } = family(t, selected);
+  const { near, byId, parents } = family(t, selected);
   function center(id: string) {
     select(id);
     F({ id });
@@ -59,6 +51,7 @@ export function Workspace() {
   }
   function show(id: string) {
     select(id);
+    F({ id, panel: true });
     P("Ficha");
   }
   async function load() {
@@ -100,7 +93,10 @@ export function Workspace() {
     };
   }, [panel]);
   function dismiss() {
-    if (!overlay.current?.querySelector('[aria-busy="true"]')) P(undefined);
+    if (!overlay.current?.querySelector('[aria-busy="true"]')) {
+      P(undefined);
+      select("");
+    }
   }
   useEffect(() => {
     const close = (e: KeyboardEvent) => {
@@ -335,6 +331,11 @@ export function Workspace() {
       ) : (
         <Chart
           center={center}
+          clear={() => select("")}
+          add={(id, action) => {
+            select(id);
+            P(action);
+          }}
           t={t}
           focus={focus}
           selected={selected}
@@ -445,14 +446,10 @@ export function Workspace() {
                     </p>
                   )}
                   {base.notes && <p>{base.notes}</p>}
-                  <div className="two">
+                  <div className="stack">
                     <button className="primary" onClick={() => P("Editar")}>
                       <Pencil />
                       Editar
-                    </button>
-                    <button onClick={() => center(base.id)}>
-                      <Focus />
-                      Centrar
                     </button>
                   </div>
                   {t.me !== base.id && (
@@ -464,8 +461,7 @@ export function Workspace() {
                   <div className="two">
                     {(
                       [
-                        "Padre",
-                        "Madre",
+                        ...missingParents(parents),
                         "Hermano",
                         "Pareja",
                         "Hijo",

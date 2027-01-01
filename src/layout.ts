@@ -1,8 +1,8 @@
 import { type Tree, type Person, full } from "./model";
 export const W = 280,
-  H = 158,
-  dx = W + 60,
-  dy = H + 122;
+  H = 112,
+  dx = W + 76,
+  dy = H + 112;
 export type NodePos = { p: Person; x: number; y: number; height: number };
 export type Wire = {
   path: string;
@@ -15,10 +15,10 @@ export type Wire = {
 };
 type Group = {
   members: string[];
-  kids: Group[];
+
   up: Set<Group>;
   rank: number;
-  size: number;
+
   left: number;
 };
 export type Direction =
@@ -42,15 +42,15 @@ export function neighbors(t: Tree) {
         if (child !== id) r.Hermanos.add(child);
   return rel;
 }
-export function hiddenNodes(
-  rel: ReturnType<typeof neighbors>,
-  folds: [string, Direction][],
-) {
+export type Fold = [string, Direction, string[]?];
+export function hiddenNodes(rel: ReturnType<typeof neighbors>, folds: Fold[]) {
   const hidden = new Set<string>();
-  for (const [id, dir] of folds) {
+  for (const [id, dir, targets] of folds) {
     const origin = rel.get(id);
     if (!origin) continue;
-    const list = [...origin[dir]],
+    const list = targets
+        ? targets.filter((k) => origin[dir].has(k))
+        : [...origin[dir]],
       seen = new Set([id, ...list]);
     const follow: Direction[] =
       dir === "Ascendientes"
@@ -77,15 +77,37 @@ export function hiddenNodes(
   return hidden;
 }
 export function layout(t: Tree) {
+  // La geometría no depende del orden de inserción ni del sentido de las parejas.
+  const people = new Map(t.people.map((p) => [p.id, p]));
+  const compare = (a: string, b: string) => {
+    const p = people.get(a)!,
+      q = people.get(b)!;
+    return (
+      "MFU".indexOf(p.sex) - "MFU".indexOf(q.sex) ||
+      full(p).localeCompare(full(q), "es") ||
+      a.localeCompare(b)
+    );
+  };
+  t = {
+    ...t,
+    people: [...t.people].sort((a, b) => compare(a.id, b.id)),
+    links: t.links
+      .map((l) =>
+        l.type === "pair" && compare(l.a, l.b) > 0
+          ? { ...l, a: l.b, b: l.a }
+          : l,
+      )
+      .sort((a, b) => compare(a.a, b.a) || compare(a.b, b.b)),
+  };
   const rel = neighbors(t);
   const groups = new Map<string, Group>();
   for (const p of t.people)
     groups.set(p.id, {
       members: [p.id],
-      kids: [],
+
       up: new Set(),
       rank: 0,
-      size: 0,
+
       left: 0,
     });
   // Solo se agrupan parejas o coprogenitores si pueden compartir generación.
@@ -111,7 +133,7 @@ export function layout(t: Tree) {
   }
   for (const l of t.links) if (l.type === "pair") join(l.a, l.b);
   for (const r of rel.values()) {
-    const parents = [...r.Ascendientes];
+    const parents = [...r.Ascendientes].sort(compare);
     for (const p of parents.slice(1)) join(parents[0], p);
   }
   const blocks = [...new Set(groups.values())];
@@ -134,34 +156,102 @@ export function layout(t: Tree) {
       remaining.set(kid, left);
       if (!left) {
         order.push(kid);
-        g.kids.push(kid);
       }
     }
   }
-  // Cada subárbol recibe una franja exclusiva. Las uniones entre ramas
-  // comparten una única ficha y se trazan después de fijar las posiciones.
-  for (let i = order.length - 1; i >= 0; i--) {
-    const g = order[i];
-    g.size = Math.max(
-      g.members.length,
-      g.kids.reduce((n, k) => n + k.size, 0),
-    );
+  // Acerca cada rama corta a sus hijos aunque la otra tenga más generaciones.
+  const rows: Group[][] = [];
+  for (const g of order.slice().reverse()) {
+    const children = [...outgoing.get(g)!];
+    if (children.length) g.rank = Math.min(...children.map((c) => c.rank)) - 1;
+    (rows[g.rank] ??= []).push(g);
   }
-  let start = 0;
-  for (const g of roots) {
-    g.left = start;
-    start += g.size;
+  const pos = (id: string) => {
+    const g = groups.get(id)!;
+    return g.left + g.members.indexOf(id);
+  };
+  const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  // Ordena por la ficha concreta del hijo (también dentro de una pareja).
+  // Agrupa los bloques contiguos que se solaparían y desplázalos juntos.
+  function align(row: Group[], dir: "Ascendientes" | "Descendientes") {
+    const desired = new Map<Group, number>();
+    for (const g of row) {
+      const anchors = g.members.flatMap((id, i) => {
+        const ids = [...rel.get(id)![dir]];
+        return ids.length ? [average(ids.map(pos)) - i] : [];
+      });
+      desired.set(g, anchors.length ? average(anchors) : g.left);
+    }
+    const center = (g: Group) => desired.get(g)! + (g.members.length - 1) / 2;
+    row.sort((a, b) => center(a) - center(b));
+    let offset = 0;
+    const runs: { start: number; sum: number; n: number }[] = [];
+    for (const [i, g] of row.entries()) {
+      const run = { start: i, sum: desired.get(g)! - offset, n: 1 };
+      offset += g.members.length;
+      while (runs.length) {
+        const prev = runs.at(-1)!;
+        if (prev.sum / prev.n <= run.sum / run.n) break;
+        runs.pop();
+        run.start = prev.start;
+        run.sum += prev.sum;
+        run.n += prev.n;
+      }
+      runs.push(run);
+    }
+    offset = 0;
+    for (const run of runs)
+      for (let j = run.start; j < run.start + run.n; j++) {
+        row[j].left = offset + run.sum / run.n;
+        offset += row[j].members.length;
+      }
+  }
+  for (const row of rows) if (row) align(row, "Ascendientes");
+  for (let pass = 0; pass < 4; pass++) {
+    for (let i = rows.length - 2; i >= 0; i--)
+      if (rows[i]) align(rows[i], "Descendientes");
+    for (const row of rows) if (row) align(row, "Ascendientes");
+  }
+  // En la pasada final la pareja puede abrirse para quedar exactamente
+  // bajo sus respectivas familias. Los hermanos mantienen el orden de bloque.
+  const columns = new Map<string, number>();
+  for (const row of rows) {
+    if (!row) continue;
+    const ids = row.flatMap((g) => g.members);
+    const runs: { sum: number; n: number }[] = [];
+    for (const [i, id] of ids.entries()) {
+      const parents = [...rel.get(id)!.Ascendientes];
+      const target = parents.length
+        ? average(parents.map((parent) => columns.get(parent)!))
+        : pos(id);
+      const run = { sum: target - i, n: 1 };
+      while (
+        runs.length &&
+        runs.at(-1)!.sum / runs.at(-1)!.n > run.sum / run.n
+      ) {
+        const prev = runs.pop()!;
+        run.sum += prev.sum;
+        run.n += prev.n;
+      }
+      runs.push(run);
+    }
+    let i = 0;
+    for (const run of runs)
+      for (let j = 0; j < run.n; j++) {
+        columns.set(ids[i], i + run.sum / run.n);
+        i++;
+      }
   }
   const nodes: NodePos[] = [],
     byId = new Map<string, NodePos>();
-  const people = new Map(t.people.map((p) => [p.id, p]));
+
   // Reserva la altura de cada generación antes de plegar ramas.
   const heights: number[] = [],
     tops: number[] = [];
   for (const g of order) {
     for (const id of g.members) {
       const length = full(people.get(id)!).length;
-      const lines = Math.max(0, Math.ceil((length - 60) / 12));
+      const lines = Math.max(0, Math.ceil((length - 43) / 12));
       heights[g.rank] = Math.max(heights[g.rank] || H, H + lines * 18);
     }
   }
@@ -171,30 +261,16 @@ export function layout(t: Tree) {
     top += (heights[rank] || H) + dy - H;
   }
   for (const g of order) {
-    const center = g.left + g.size / 2;
-    g.members.forEach((id, i) => {
+    g.members.forEach((id) => {
       const n = {
         p: people.get(id)!,
-        x: (center + i - g.members.length / 2) * dx,
+        x: columns.get(id)! * dx,
         y: tops[g.rank],
         height: heights[g.rank],
       };
       nodes.push(n);
       byId.set(id, n);
     });
-    const index = (k: Group) => {
-      const parents = k.members
-        .flatMap((id) => [...rel.get(id)!.Ascendientes])
-        .map((p) => g.members.indexOf(p))
-        .filter((i) => i >= 0);
-      return parents.reduce((s, n) => s + n, 0) / parents.length;
-    };
-    g.kids.sort((a, b) => index(a) - index(b));
-    let pos = center - g.kids.reduce((n, k) => n + k.size, 0) / 2;
-    for (const child of g.kids) {
-      child.left = pos;
-      pos += child.size;
-    }
   }
   const wires: Wire[] = [],
     families = new Map<string, NodePos[]>();
@@ -215,6 +291,11 @@ export function layout(t: Tree) {
       if (!ports.has(id)) ports.set(id, []);
       ports.get(id)!.push(key);
     }
+  for (const list of ports.values())
+    list.sort(
+      (a, b) =>
+        average(families.get(a)!.map(x)) - average(families.get(b)!.map(x)),
+    );
   const lanes = new Map<number, number[][]>();
   for (const [key, children] of families) {
     const ids = key.split(":"),
@@ -237,8 +318,8 @@ export function layout(t: Tree) {
     while (used.some(([a, b, i]) => i === lane && b >= lo && a <= hi)) lane++;
     used.push([lo, hi, lane]);
     const bottom = row + parents.find((p) => p.y === row)!.height;
-    const top = bottom + 29 + (lane % 6) * 6,
-      lower = bottom + 74 + (lane % 6) * 5;
+    const top = bottom + 32 + (28 * lane) / (lane + 2),
+      lower = bottom + 70 + (19 * lane) / (lane + 2);
     const line = parents
       .map((p, i) =>
         p.y === row
@@ -277,7 +358,7 @@ export function layout(t: Tree) {
           parents.map((p) => full(p.p)).join(" y ") + " → " + full(child.p),
         pair: false,
         adopted: isAdopted,
-        dot: parents.length > 1 ? [mid, top] : undefined,
+        dot: [mid, top],
       });
     }
   }
@@ -285,7 +366,12 @@ export function layout(t: Tree) {
     if (l.type === "pair") {
       const [a, b] = [byId.get(l.a)!, byId.get(l.b)!].sort((a, b) => a.x - b.x);
       const path =
-        a.y === b.y && b.x - a.x === dx
+        a.y === b.y &&
+        groups.get(a.p.id) === groups.get(b.p.id) &&
+        Math.abs(
+          groups.get(a.p.id)!.members.indexOf(a.p.id) -
+            groups.get(a.p.id)!.members.indexOf(b.p.id),
+        ) === 1
           ? "M" + (a.x + W) + " " + (a.y + a.height / 2) + "H" + b.x
           : "M" +
             x(a) +
@@ -307,7 +393,7 @@ export function layout(t: Tree) {
         adopted: false,
       });
     }
-  return { nodes, byId, wires, rel };
+  return { nodes, byId, wires, rel, families };
 }
 export function bounds(nodes: NodePos[]) {
   const left = Math.min(...nodes.map((n) => n.x)),

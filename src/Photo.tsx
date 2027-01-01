@@ -36,7 +36,41 @@ export function Avatar({ p }: { p: Person }) {
     <img className="avatar" alt="" src={url} onError={() => set("")} />
   ) : (
     <span className={"avatar " + p.sex}>
-      {(p.name[0] + (p.first?.[0] || "")).toUpperCase()}
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        {p.sex === "U" ? (
+          <g fill="currentColor">
+            <circle cx="32" cy="24" r="13" />
+            <path d="M7 64Q8 41 32 41T57 64Z" />
+          </g>
+        ) : (
+          <>
+            {p.sex === "F" && (
+              <path d="M9 55Q6 6 32 6Q58 6 55 55" fill="#46332e" />
+            )}
+            <path
+              d="M5 68Q8 47 32 47T59 68"
+              fill={p.sex === "M" ? "#284569" : "#7d3458"}
+            />
+            <path d="M26 40v10q6 8 12 0V40" fill="#ce8764" />
+            <rect x="17" y="12" width="30" height="34" rx="15" fill="#f3bd95" />
+            <path
+              d={
+                p.sex === "M"
+                  ? "M16 28Q10 4 34 7T48 32L43 19Q28 24 20 20Z"
+                  : "M14 32Q10 8 32 8T50 33Q35 23 31 16Q27 24 14 32"
+              }
+              fill="#46332e"
+            />
+            <path
+              d="M25 29v1m14-1v1m-11 6q4 4 8 0"
+              stroke="#573025"
+              strokeWidth="2"
+              fill="none"
+              strokeLinecap="round"
+            />
+          </>
+        )}
+      </svg>
     </span>
   );
 }

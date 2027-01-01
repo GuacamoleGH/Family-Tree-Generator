@@ -12,26 +12,38 @@ import {
   ChevronDown,
   Expand,
 } from "lucide-react";
-import { type Tree, full, parseDate } from "./model";
+import {
+  type Tree,
+  type Action,
+  missingParents,
+  full,
+  parseDate,
+} from "./model";
 import { Avatar } from "./Photo";
-import { bounds, layout, hiddenNodes, W, dx, type Direction } from "./layout";
+import {
+  bounds,
+  layout,
+  hiddenNodes,
+  W,
+  dx,
+  type Fold,
+  type Direction,
+} from "./layout";
 import "./chart.css";
-const directions = [
-  ["Ascendientes", ChevronUp],
-  ["Descendientes", ChevronDown],
-  ["Hermanos", ChevronLeft],
-  ["Parejas", ChevronRight],
-] as const;
 export function Chart({
   t,
   focus,
   selected,
   show,
+  add,
+  clear,
   labels,
   center,
 }: {
   t: Tree;
-  focus: { id: string };
+  focus: { id: string; panel?: boolean };
+  add: (id: string, action: Action) => void;
+  clear: () => void;
   selected: string;
   show: (id: string) => void;
   labels: Map<string, string>;
@@ -40,7 +52,8 @@ export function Chart({
   const ref = useRef<HTMLDivElement>(null),
     stage = useRef<HTMLDivElement>(null);
   const graph = useMemo(() => layout(t), [t]);
-  const [folds, fold] = useState<[string, Direction][]>([]);
+  const [folds, fold] = useState<Fold[]>([]);
+  useEffect(()=>fold([]),[t]);
   const hidden = useMemo(() => hiddenNodes(graph.rel, folds), [graph, folds]);
   const shown = useMemo(
     () => graph.nodes.filter((n) => !hidden.has(n.p.id)),
@@ -50,7 +63,7 @@ export function Chart({
   const current =
     graph.byId.get(focus.id) || graph.byId.get(t.me) || graph.nodes[0];
   const highlighted =
-    graph.byId.has(selected) && !hidden.has(selected) ? selected : current.p.id;
+    graph.byId.has(selected) && !hidden.has(selected) ? selected : "";
   const behavior = useRef<ZoomBehavior<HTMLDivElement, unknown>>(null);
   const [view, setView] = useState({ x: 0, y: 0, k: 1, w: 1000, h: 700 });
   const [hover, mark] = useState("");
@@ -80,7 +93,8 @@ export function Chart({
             (el.clientHeight - 70) / b.height,
           ),
         );
-    let x = el.clientWidth / 2 - (b.left + b.width / 2) * k,
+    const inset = id && focus.panel && selected && el.clientWidth >= 768 ? 460 : 0;
+    let x = (el.clientWidth - inset) / 2 - (b.left + b.width / 2) * k,
       y = el.clientHeight / 2 - (b.top + b.height / 2) * k;
     // Al abrir junto a un extremo, deja sitio para la generación contigua.
     if (initial && target) {
@@ -150,7 +164,7 @@ export function Chart({
   }, []);
   useEffect(() => {
     if (focus.id && graph.byId.has(focus.id)) {
-      fold([]);
+      if (hidden.has(focus.id)) fold([]);
       frame(focus.id);
     }
   }, [focus]);
@@ -158,7 +172,7 @@ export function Chart({
     const resize = () => {
       const el = ref.current;
       if (!el) return;
-      if (el.clientWidth !== view.w) frame(highlighted, true);
+      if (el.clientWidth !== view.w) frame(highlighted || current.p.id, true);
       else if (el.clientHeight !== view.h)
         setView((v) => ({ ...v, h: el.clientHeight }));
     };
@@ -209,13 +223,59 @@ export function Chart({
         n.y * view.k + view.y < view.h + 200),
   );
   const visibleIds = new Set(visible.map((n) => n.p.id));
+  function toggle(
+    id: string,
+    d: Direction,
+    targets: string[],
+    cls: string,
+    Icon: typeof ChevronUp,
+    style?: React.CSSProperties,
+    name = full(graph.byId.get(id)!.p),
+    key = d + cls,
+  ) {
+    if (!targets.length) return null;
+    const closed = folds.find(
+      ([owner, dir, ids]) =>
+        dir === d &&
+        (owner === id || d === "Descendientes") &&
+        ids?.join(":") === targets.join(":"),
+    );
+    const title =
+      (closed ? "Mostrar " : "Ocultar ") + d.toLowerCase() + " de " + name;
+    return (
+      <button
+        key={key}
+        style={style}
+        title={title}
+        aria-label={title}
+        aria-expanded={!closed}
+        className={"toggle " + cls + (closed ? " closed" : "")}
+        onClick={() =>
+          fold(
+            closed
+              ? folds.filter((f) => f !== closed)
+              : [...folds, [id, d, targets]],
+          )
+        }
+      >
+        <Icon />
+      </button>
+    );
+  }
   function scale(amount: number) {
     cancelAnimationFrame(anim.current);
     select(ref.current!).call(behavior.current!.scaleBy, amount);
   }
   return (
     <div className="canvas">
-      <div className="viewport" ref={ref} aria-label="Árbol familiar">
+      <div
+        className="viewport"
+        ref={ref}
+        aria-label="Árbol familiar"
+        onClick={(e) => {
+          if (!(e.target as Element).closest("button")) clear();
+        }}
+      >
         <div className={view.k < 0.18 ? "stage overview" : "stage"} ref={stage}>
           <svg
             className="wires"
@@ -243,6 +303,7 @@ export function Chart({
                   }
                 >
                   <title>{w.label}</title>
+                  <path className="under" d={w.path} />
                   <path
                     d={w.path}
                     strokeDasharray={w.adopted || w.former ? "7 5" : undefined}
@@ -252,6 +313,31 @@ export function Chart({
               ),
             )}
           </svg>
+          {view.k >= 0.18 &&
+            Array.from(graph.families, ([key, kids]) => {
+              const ids = key.split(":");
+              const parents = ids
+                .map((id) => graph.byId.get(id)!)
+                .filter((n) => !hidden.has(n.p.id))
+                .sort((a, b) => a.x - b.x);
+              if (!parents.length) return null;
+              const anchor = parents[0];
+              const targets = kids.map((k) => k.p.id);
+              const left =
+                parents.length === 1
+                  ? anchor.x + W / 2
+                  : (anchor.x + parents.at(-1)!.x + W) / 2;
+              return toggle(
+                anchor.p.id,
+                "Descendientes",
+                targets,
+                "children",
+                ChevronDown,
+                { left, top: anchor.y + anchor.height + 32 },
+                parents.map((n) => full(n.p)).join(" y "),
+                key,
+              );
+            })}
           {visible.map(({ p, x, y, height }) => {
             const mine = p.id === t.me,
               active = p.id === highlighted;
@@ -271,6 +357,28 @@ export function Chart({
               .filter(Boolean)
               .join(" – ");
             const label = labels.get(p.id);
+            const r = graph.rel.get(p.id)!;
+            const missing = missingParents(
+              [...r.Ascendientes].map((id) => graph.byId.get(id)!.p),
+            );
+            const toLeft = (id: string) => graph.byId.get(id)!.x < x;
+            const freeLeft = r.Parejas.size
+              ? ![...r.Parejas].some(toLeft)
+              : p.sex !== "F";
+            const quick = (a: Action, cls: string) => {
+              const title = "Añadir " + a.toLowerCase() + " a " + name;
+              return (
+                <button
+                  key={a}
+                  className={"toggle quick " + cls}
+                  aria-label={title}
+                  title={title}
+                  onClick={() => add(p.id, a)}
+                >
+                  <Plus />
+                </button>
+              );
+            };
             return (
               <div
                 key={p.id}
@@ -288,7 +396,14 @@ export function Chart({
                   title={name}
                   aria-label={name}
                   aria-current={active ? "true" : undefined}
-                  onClick={() => show(p.id)}
+                  onClick={(e) => {
+                    if (
+                      (e.nativeEvent as PointerEvent).pointerType === "touch" &&
+                      !active
+                    )
+                      center(p.id);
+                    else show(p.id);
+                  }}
                 >
                   {view.k >= 0.18 && (
                     <>
@@ -315,38 +430,41 @@ export function Chart({
                     </>
                   )}
                 </button>
-                {view.k >= 0.18 &&
-                  directions.map(([d, Icon]) => {
-                    if (!graph.rel.get(p.id)![d].size) return null;
-                    const closed = folds.some(
-                      ([id, k]) => id === p.id && d === k,
-                    );
-                    const title =
-                      (closed ? "Mostrar " : "Ocultar ") +
-                      d.toLowerCase() +
-                      " de " +
-                      full(p);
-                    return (
-                      <button
-                        key={d}
-                        title={title}
-                        aria-label={title}
-                        aria-expanded={!closed}
-                        className={"toggle " + d + (closed ? " closed" : "")}
-                        onClick={() =>
-                          fold(
-                            closed
-                              ? folds.filter(
-                                  ([id, k]) => id !== p.id || d !== k,
-                                )
-                              : [...folds, [p.id, d]],
-                          )
-                        }
-                      >
-                        {closed ? <Plus /> : <Icon />}
-                      </button>
-                    );
-                  })}
+                {view.k >= 0.18 && (
+                  <>
+                    {toggle(
+                      p.id,
+                      "Ascendientes",
+                      [...r.Ascendientes],
+                      "up",
+                      ChevronUp,
+                    )}
+                    {missing.map((a) => quick(a, "up " + a))}
+                    {[true, false].map((left) => {
+                      const side = left ? "left" : "right",
+                        Icon = left ? ChevronLeft : ChevronRight;
+                      const partners = [...r.Parejas].filter(
+                        (id) => toLeft(id) === left,
+                      );
+                      const siblings = [...r.Hermanos].filter(
+                        (id) => toLeft(id) === left,
+                      );
+                      const plus = left === freeLeft;
+                      const controls = [
+                        partners.length &&
+                          toggle(p.id, "Parejas", partners, side, Icon),
+                        siblings.length &&
+                          toggle(p.id, "Hermanos", siblings, side, Icon),
+                        plus && quick("Hermano", side),
+                      ].filter(Boolean);
+                      return (
+                        <div key={side} className={"side " + side}>
+                          {controls}
+                        </div>
+                      );
+                    })}
+                  </>
+                )}
               </div>
             );
           })}

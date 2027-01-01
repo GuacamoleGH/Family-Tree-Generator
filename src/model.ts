@@ -194,3 +194,12 @@ export function addRelative(
   }
   return { people, links, me: t.people.length ? t.me : p.id };
 }
+
+export function missingParents(parents: Person[]) {
+  const actions: ("Padre" | "Madre")[] = [];
+  if (parents.length < 2) {
+    if (!parents.some((p) => p.sex === "M")) actions.push("Padre");
+    if (!parents.some((p) => p.sex === "F")) actions.push("Madre");
+  }
+  return actions;
+}

@@ -64,3 +64,41 @@ test("Solo las parejas separadas o divorciadas tienen línea discontinua", () =>
     expect(wire?.former).toBe(["Divorcio", "Separación"].includes(kind));
   }
 });
+
+test("Cuatro generaciones ordenadas por la posición de cada hijo", () => {
+  const t: import("../src/model").Tree = { people: [], links: [], me: "1" };
+  for (let i = 1; i <= 15; i++) {
+    t.people.push({
+      id: String(i),
+      name: "Persona " + i,
+      sex: i % 2 ? "F" : "M",
+      status: "unknown",
+    });
+    if (i > 1)
+      t.links.push({
+        a: String(i),
+        b: String(i >> 1),
+        type: "parent",
+        kind: "Biológica",
+      });
+    if (i > 1 && i % 2)
+      t.links.push({
+        a: String(i),
+        b: String(i - 1),
+        type: "pair",
+        kind: "Matrimonio",
+      });
+  }
+  for (let pass = 0; pass < 15; pass++) {
+    t.links.unshift(t.links.pop()!);
+    t.people.reverse();
+    const g = layout(t);
+    const x = (i: number) => g.byId.get(String(i))!.x;
+    for (let i = 1; i <= 7; i++) {
+      expect(x(i * 2)).toBeLessThan(x(i * 2 + 1));
+      expect((x(i * 2) + x(i * 2 + 1)) / 2).toBeCloseTo(x(i), 2);
+      if (i !== 1 && i !== 3 && i !== 7)
+        expect(x(i * 2 + 1)).toBeLessThan(x(i * 2 + 2));
+    }
+  }
+});

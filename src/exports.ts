@@ -75,7 +75,7 @@ async function printTree(t: Tree, pdf: boolean) {
   c.fillText("Raíces · Árbol familiar", box.left, box.top - 29);
   for (const w of wires) {
     c.lineWidth = 2;
-    c.strokeStyle = w.pair ? "#be5672" : "#60758b";
+    c.strokeStyle = "#60758b";
     c.setLineDash(w.adopted || w.former ? [6, 4] : []);
     c.stroke(new Path2D(w.path));
     if (w.dot) {
@@ -100,13 +100,13 @@ async function printTree(t: Tree, pdf: boolean) {
     c.fillText(surnames, x + 12, y + 53, W - 24);
     c.font = "16px sans-serif";
     c.fillStyle = "#047857";
-    c.fillText(labels.get(p.id) || "", x + 12, y + 92, W - 24);
+    c.fillText(labels.get(p.id) || "", x + 12, y + 77, W - 24);
     c.fillStyle = "#546373";
     c.font = "15px sans-serif";
     c.fillText(
       [p.birth, p.death].filter(Boolean).join(" – "),
       x + 12,
-      y + 121,
+      y + 99,
       W - 24,
     );
   }

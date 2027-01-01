@@ -87,9 +87,25 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
   await expect(page.locator(".chosen strong")).toContainText("María Laura");
   await expect(page.locator(".mine strong")).toHaveText("Inés López");
   await page.getByLabel("Cerrar panel").click();
+  await expect(page.locator(".chosen")).toHaveCount(0);
+  await page.getByLabel("Ajustar a pantalla").click();
   await expect(page.locator(".card")).toHaveCount(9);
   await page.waitForTimeout(380);
   await page.screenshot({ path: ".tmp/tree.png", animations: "disabled" });
+  await expect(page.locator(".children")).toHaveCount(3);
+  const mother=page.getByRole("button",{name:"Claudia Ruiz",exact:true});
+  await mother.hover();
+  const arrow=page.getByLabel("Ocultar parejas de Claudia Ruiz");
+  await expect(arrow).toHaveCSS("opacity","1");
+  expect((await arrow.boundingBox())!.x).toBeLessThan((await mother.boundingBox())!.x);
+  await expect(page.getByLabel("Añadir madre a Claudia Ruiz")).toHaveCount(0);
+  await expect(page.getByLabel("Añadir padre a Claudia Ruiz")).toHaveCount(0);
+  await arrow.click();
+  await page.mouse.move(1,1);
+  await page.getByLabel("Mostrar parejas de Claudia Ruiz").click();
+  await page.getByLabel("Ocultar descendientes de Javier López y Claudia Ruiz").click();
+  await expect(page.locator(".card")).toHaveCount(7);
+  await page.getByLabel("Mostrar descendientes de Javier López y Claudia Ruiz").click();
   const positions = () =>
     page
       .locator(".card")
@@ -99,6 +115,7 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
         ),
       );
   const initial = await positions();
+  await page.locator(".mine .card").hover();
   await page.getByLabel("Ocultar hermanos de Inés López").click();
   await expect(page.locator(".card")).toHaveCount(8);
   expect(initial).toMatchObject(await positions());
