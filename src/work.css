@@ -476,3 +476,36 @@ input[type="checkbox"] {
 .panel details .stack {
   margin-top: 12px;
 }
+
+.place {
+  display: grid;
+  gap: 8px;
+}
+.places {
+  max-height: min(190px, 32dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.places button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.places button:hover,
+.places button[aria-selected="true"] {
+  background: var(--input);
+  color: var(--accent);
+}
+.source {
+  margin-top: -8px;
+}
+.source a {
+  color: inherit;
+}

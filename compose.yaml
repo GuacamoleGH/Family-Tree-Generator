@@ -37,6 +37,7 @@ services:
       RAICES_VOLUME: "${RAICES_VOLUME:-raices_data}"
     volumes:
       - data:/app/pb_data
+      - places:/app/geo_data
     healthcheck:
       test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:8090/api/health"]
       interval: 30s
@@ -49,5 +50,6 @@ services:
         max-size: "10m"
         max-file: "3"
 volumes:
+  places: {}
   data:
     name: "${RAICES_VOLUME:-raices_data}"

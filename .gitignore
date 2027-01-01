@@ -34,3 +34,4 @@ Thumbs.db
 .tmp/
 test-results/
 playwright-report/
+geo_data/

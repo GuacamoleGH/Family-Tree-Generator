@@ -1,3 +1,4 @@
+import { Place } from "./Place";
 import { useState, type FormEvent } from "react";
 import { ArrowDownUp } from "lucide-react";
 import {
@@ -319,7 +320,11 @@ export function Editor({
             <small className="dateHint">
               Si no la sabes exacta, escribe «hacia 1950»
             </small>
-            {input("birthPlace", "Lugar de nacimiento")}
+            <Place
+              label="Lugar de nacimiento"
+              value={p.birthPlace ?? ""}
+              change={(birthPlace) => set({ ...p, birthPlace })}
+            />
           </div>
 
           {p.status === "dead" && (
@@ -328,9 +333,32 @@ export function Editor({
               <small className="dateHint">
                 Si no la sabes exacta, escribe «hacia 1950»
               </small>
-              {input("deathPlace", "Lugar de defunción")}
+              <Place
+                label="Lugar de defunción"
+                value={p.deathPlace ?? ""}
+                change={(deathPlace) => set({ ...p, deathPlace })}
+              />
             </div>
           )}
+          <small className="source">
+            Lugares adaptados de{" "}
+            <a
+              href="https://www.geonames.org/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GeoNames
+            </a>{" "}
+            (
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              CC BY 4.0
+            </a>
+            )
+          </small>
           {action === "Editar" && (
             <details>
               <summary>Añadir progenitor adoptivo</summary>

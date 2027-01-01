@@ -15,6 +15,7 @@ src/**
 !scripts/
 scripts/**
 !scripts/setup.mjs
+!scripts/geonames.mjs
 !scripts/config.mjs
 !scripts/production.mjs
 !scripts/restore.mjs

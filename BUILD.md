@@ -176,3 +176,15 @@ Antes de actualizar, comprueba y guarda fuera del equipo una copia reciente. Con
 - TypeScript y Playwright usan Apache 2.0. SQLite es de dominio público.
 - El motor de distribución y el cálculo de parentescos son propios. No se incluye código de Gramps Web ni de family-chart.
 - Las especificaciones de referencia son [GEDCOM 5.5.1](https://gedcom.io/specifications/ged551.pdf) y [GEDCOM 7](https://gedcom.io/specifications/FamilySearchGEDCOMv7.html).
+
+## Lugares y sesiones
+
+Con el servicio actualizado y en marcha, ejecuta el mismo comando para la primera carga y para cada actualización.
+
+```sh
+docker compose exec -T raices node scripts/geonames.mjs
+```
+
+El índice en el volumen independiente `places` combina España, cities500 y los nombres administrativos de primer y segundo nivel de [GeoNames](https://download.geonames.org/export/dump/readme.txt), bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Raíces adapta los nombres al español, normaliza las búsquedas y prioriza España. El script cambia de índice al terminar de construirlo. Mientras escribes solo se consulta el propio servidor. Si falta el índice puedes seguir escribiendo texto libre.
+
+La actualización crea una tabla de sesiones y requiere volver a entrar una vez. Haz una copia del volumen antes de aplicar la migración. El servidor permite 15 minutos desde la última renovación. Cada pestaña la renueva cada minuto y al ocultarse o cerrarse si el navegador lo permite. Si el dispositivo suspende todas las pestañas o pierde la conexión durante ese tiempo, pide iniciar sesión de nuevo.

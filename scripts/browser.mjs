@@ -1,6 +1,34 @@
 import { backend } from "./server.mjs";
+import { publish } from "./geonames.mjs";
+const geo = ".tmp/places-" + crypto.randomUUID();
+const place = (id, country) =>
+  [
+    id,
+    "Guaro",
+    "",
+    "",
+    "",
+    "",
+    "P",
+    "PPL",
+    country,
+    "",
+    "51",
+    "MA",
+    "",
+    "",
+    "100",
+  ].join("\t");
+if (!process.env.RAICES_GEO_DIR)
+  await publish(
+    geo,
+    new Map(),
+    new Map([["ES.51.MA", "Provincia de Málaga"]]),
+    [[place(1, "MX"), place(2, "ES")].join("\n")],
+  );
 const server = backend(".tmp/ui-" + crypto.randomUUID(), 8137, {
   ...process.env,
+  RAICES_GEO_DIR: process.env.RAICES_GEO_DIR || geo,
   REGISTRATION: "true",
   REQUIRE_VERIFICATION: "false",
   APP_URL: "http://127.0.0.1:8137",

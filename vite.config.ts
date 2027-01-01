@@ -4,7 +4,13 @@ export default defineConfig({
     host: "127.0.0.1",
     strictPort: true,
     watch: {
-      ignored: ["**/.tmp/**", "**/pb_data/**", "**/backups/**", "**/.tools/**"],
+      ignored: [
+        "**/.tmp/**",
+        "**/pb_data/**",
+        "**/geo_data/**",
+        "**/backups/**",
+        "**/.tools/**",
+      ],
     },
     fs: {
       deny: [
@@ -12,6 +18,7 @@ export default defineConfig({
         ".env.*",
         "**/.git/**",
         "**/pb_data/**",
+        "**/geo_data/**",
         "**/backups/**",
         "**/.tmp/**",
         "**/.tools/**",
