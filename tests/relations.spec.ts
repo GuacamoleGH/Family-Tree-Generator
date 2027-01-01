@@ -1,0 +1,77 @@
+import { test, expect } from "@playwright/test";
+
+test("Pareja, filiación, desvincular, corregir y añadir un progenitor adoptivo", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const name = page.getByLabel("Nombre *", { exact: true });
+  const dialog = page.getByRole("dialog");
+  await page.goto("/");
+  await button("Crear cuenta").click();
+  await page
+    .getByPlaceholder("tu@correo.com")
+    .fill(crypto.randomUUID() + "@example.com");
+  await page
+    .getByLabel("Nombre de usuario", { exact: true })
+    .fill("relaciones");
+  await page.getByPlaceholder("Mínimo 10 caracteres").fill(crypto.randomUUID());
+  await button("Crear cuenta").click();
+  await button("Crear mi ficha").click();
+  await expect(dialog).toHaveAccessibleName("Crear mi ficha");
+  await expect(name).toBeFocused();
+  await name.fill("Lara");
+  await page
+    .getByRole("combobox", { name: "Sexo", exact: true })
+    .selectOption("F");
+  await page.getByPlaceholder("DD/MM/AAAA o solo año").fill("10/11/2006");
+  await dialog.getByText("Añadir persona").click();
+  await button("Lara").click();
+  await expect(dialog.locator(".facts")).toContainText("años");
+  await button("Añadir padre").click();
+  await name.fill("Pablo");
+  await button("Añadir padre").click();
+  await button("Pablo").click();
+  await button("Añadir pareja").click();
+  await expect(
+    page.getByRole("combobox", { name: "Sexo", exact: true }),
+  ).toHaveValue("F");
+  await expect(page.getByText("También es madre de:")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toBeChecked();
+  await name.fill("Ana");
+  await button("Añadir pareja").click();
+  await expect(page.locator(".card")).toHaveCount(3);
+  await page.getByLabel("Volver a mí").click();
+  await button("Lara").click();
+  await expect(dialog.getByText("Añadir madre")).toHaveCount(0);
+  page.once("dialog", (d) => d.accept());
+  await dialog
+    .locator(".relative")
+    .filter({ hasText: "Ana" })
+    .getByText("Desvincular")
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await button("Lara").click();
+  await button("Añadir madre").click();
+  await expect(page.getByRole("checkbox")).toBeChecked();
+  await page.getByLabel("Vincular con").selectOption({ label: "Ana" });
+  await button("Vincular persona").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".card")).toHaveCount(3);
+  await page.getByLabel("Volver a mí").click();
+  await button("Lara").click();
+  await button("Editar").click();
+  await page.locator("summary").click();
+  await page
+    .getByRole("combobox", { name: "Progenitor adoptivo", exact: true })
+    .selectOption("+");
+  await page.getByLabel("Nombre completo").fill("Cris");
+  await button("Guardar cambios").click();
+  await expect(page.locator(".card")).toHaveCount(4);
+  await button("Lara").click();
+  await expect(
+    dialog.locator(".relative").filter({ hasText: "Cris" }).locator("select"),
+  ).toHaveValue("Adoptiva");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".chosen")).toHaveCount(0);
+});

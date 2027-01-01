@@ -63,7 +63,10 @@ export function family(t: Tree, id: string) {
   const partners = near
     .filter((l) => l.type === "pair")
     .map((l) => byId.get(l.a === id ? l.b : l.a)!);
-  return { parents, partners, near, byId };
+  const biological = near
+    .filter((l) => l.type === "parent" && l.b === id && l.kind === "Biológica")
+    .map((l) => byId.get(l.a)!);
+  return { parents, biological, partners, near, byId };
 }
 export function reversed(t: Tree, parents: Person[], child?: Person) {
   const mother = parents.find((p) => p.sex === "F"),
@@ -165,6 +168,7 @@ export function addRelative(
   base: Person | undefined,
   kind: string,
   parents: Person[],
+  options: { couple?: boolean; children?: Person[] } = {},
 ) {
   if (action === "Editar")
     return { ...t, people: t.people.map((x) => (x.id === p.id ? p : x)) };
@@ -174,12 +178,53 @@ export function addRelative(
     if (!people.some((y) => y.id === x.id)) people.push(x);
   };
   add(p);
-  const parent = (a: Person, b: Person) =>
-    links.push({ type: "parent", a: a.id, b: b.id, kind });
+  function parent(a: Person, b: Person, filiation = kind) {
+    if (links.some((l) => l.type === "parent" && l.a === a.id && l.b === b.id))
+      return;
+    if (
+      filiation === "Biológica" &&
+      links.filter(
+        (l) => l.type === "parent" && l.b === b.id && l.kind === "Biológica",
+      ).length >= 2
+    )
+      throw Error(
+        "Ya hay dos progenitores biológicos. Revisa los vínculos antes de añadir otro.",
+      );
+    links.push({ type: "parent", a: a.id, b: b.id, kind: filiation });
+  }
+  function pair(a: Person, b: Person, kind: string) {
+    if (
+      links.some(
+        (l) =>
+          l.type === "pair" &&
+          ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)),
+      )
+    )
+      return;
+    links.push({ type: "pair", a: a.id, b: b.id, kind });
+  }
   if (base) {
-    if (action === "Padre" || action === "Madre") parent(p, base);
-    if (action === "Pareja")
-      links.push({ type: "pair", a: base.id, b: p.id, kind });
+    if (action === "Padre" || action === "Madre") {
+      const existing = family(t, base.id).biological;
+      if (
+        kind === "Biológica" &&
+        (!missingParents(existing).includes(action) ||
+          existing.some((x) => x.id === p.id))
+      )
+        throw Error("Ya existe ese progenitor.");
+      parent(p, base);
+      if (
+        kind === "Biológica" &&
+        existing.length === 1 &&
+        options.couple !== false
+      )
+        pair(existing[0], p, "Pareja de hecho");
+    }
+    if (action === "Pareja") {
+      pair(base, p, kind);
+      for (const child of options.children ?? eligibleChildren(t, base, p))
+        parent(p, child, "Biológica");
+    }
     if (action === "Hermano" && !parents.length) {
       const unknown = {
         ...fresh(),
@@ -202,4 +247,58 @@ export function missingParents(parents: Person[]) {
     if (!parents.some((p) => p.sex === "F")) actions.push("Madre");
   }
   return actions;
+}
+
+export function eligibleChildren(t: Tree, base: Person, partner: Person) {
+  const children = new Set<string>(),
+    excluded = new Set<string>();
+  for (const l of t.links)
+    if (l.type === "parent") {
+      if (l.a === base.id && l.kind === "Biológica") children.add(l.b);
+      else if (l.a === partner.id || l.kind === "Biológica") excluded.add(l.b);
+    }
+  return t.people.filter(
+    (p) => p.id !== partner.id && children.has(p.id) && !excluded.has(p.id),
+  );
+}
+export function age(p: Person, today = new Date()) {
+  const start = parseDate(p.birth),
+    end =
+      p.status === "dead"
+        ? parseDate(p.death)
+        : {
+            year: today.getFullYear(),
+            month: today.getMonth() + 1,
+            day: today.getDate(),
+            q: "",
+          };
+  if (!start || !end || [start.q, end.q].some((q) => q && q !== "hacia"))
+    return "";
+  const approx = !start.day || !end.day || start.q || end.q;
+  const years =
+    end.year -
+    start.year -
+    Number(
+      !!start.month &&
+        !!end.month &&
+        end.month * 100 + (end.day || 31) < start.month * 100 + start.day,
+    );
+  return years < 0
+    ? ""
+    : (approx ? "≈ " : "") + years + (years === 1 ? " año" : " años");
+}
+export function displayDate(value = "", long = false) {
+  const d = parseDate(value);
+  if (!d?.day || d.q) return value;
+  return long
+    ? d.day +
+        " de " +
+        new Intl.DateTimeFormat("es", { month: "long" }).format(
+          new Date(2000, d.month - 1, 1),
+        ) +
+        " de " +
+        d.year
+    : [d.day, d.month, d.year]
+        .map((n, i) => String(n).padStart(i === 2 ? 4 : 2, "0"))
+        .join("/");
 }

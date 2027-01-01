@@ -3,6 +3,8 @@ import { X, Search, Plus, Trash2, Pencil, Undo2, Star } from "lucide-react";
 import { pb, errorText } from "./api";
 import {
   active,
+  age,
+  displayDate,
   empty,
   family,
   missingParents,
@@ -23,7 +25,7 @@ import { exportData, formats } from "./exports";
 import { kinship } from "./kinship";
 import { Chart } from "./Chart";
 type Panel = Action | "Ficha" | "Papelera" | "Importar";
-export function Workspace() {
+export function Workspace({ longDates = false }: { longDates?: boolean }) {
   const [tree, set] = useState<Tree>(empty),
     [rev, R] = useState(-1),
     [canUndo, U] = useState(false);
@@ -42,7 +44,7 @@ export function Workspace() {
   const labels = useMemo(() => kinship(t), [t]);
   const problems = useMemo(() => warnings(t), [t]);
   const base = t.people.find((p) => p.id === selected);
-  const { near, byId, parents } = family(t, selected);
+  const { near, byId, biological } = family(t, selected);
   function center(id: string) {
     select(id);
     F({ id });
@@ -346,7 +348,7 @@ export function Workspace() {
       {panel && (
         <div
           ref={overlay}
-          className="overlay"
+          className={"overlay" + (panel === "Ficha" ? " detailOverlay" : "")}
           onMouseDown={(e) => {
             if (e.currentTarget === e.target) dismiss();
           }}
@@ -360,15 +362,17 @@ export function Workspace() {
           >
             <div className="row">
               <h2 id="panel-title">
-                {panel === "Importar"
-                  ? "Importar GEDCOM"
-                  : panel === "Ficha"
-                    ? "Ficha"
-                    : panel === "Editar"
-                      ? "Editar persona"
-                      : panel === "Papelera"
-                        ? "Papelera"
-                        : "Añadir " + panel.toLowerCase()}
+                {panel === "Persona" && !hasPeople
+                  ? "Crear mi ficha"
+                  : panel === "Importar"
+                    ? "Importar GEDCOM"
+                    : panel === "Ficha"
+                      ? "Ficha"
+                      : panel === "Editar"
+                        ? "Editar persona"
+                        : panel === "Papelera"
+                          ? "Papelera"
+                          : "Añadir " + panel.toLowerCase()}
               </h2>
               <div className="spacer" />
               <button
@@ -418,33 +422,42 @@ export function Workspace() {
                       </p>
                     </div>
                   </div>
-                  <p>
-                    {
-                      { M: "Hombre", F: "Mujer", U: "Sexo sin especificar" }[
-                        base.sex
-                      ]
-                    }{" "}
-                    ·{" "}
-                    {
+                  <div className="facts">
+                    <span>
                       {
-                        alive: "Vivo",
-                        dead: "Fallecido",
-                        unknown: "Estado desconocido",
-                      }[base.status]
-                    }
-                  </p>
+                        { M: "Hombre", F: "Mujer", U: "Sexo sin especificar" }[
+                          base.sex
+                        ]
+                      }
+                    </span>
+                    <span>
+                      {base.status === "unknown"
+                        ? "Estado desconocido"
+                        : base.status === "alive"
+                          ? base.sex === "F"
+                            ? "Viva"
+                            : "Vivo"
+                          : base.sex === "F"
+                            ? "Fallecida"
+                            : "Fallecido"}
+                    </span>
+                    {age(base) && <strong>{age(base)}</strong>}
+                  </div>
                   {(base.birth || base.birthPlace) && (
-                    <p>
-                      Nacimiento ·{" "}
-                      {[base.birth, base.birthPlace].filter(Boolean).join(", ")}
-                    </p>
+                    <div className="event">
+                      <small>Nacimiento</small>
+                      <span>{displayDate(base.birth, longDates)}</span>
+                      <p>{base.birthPlace}</p>
+                    </div>
                   )}
-                  {base.status === "dead" && (
-                    <p>
-                      Defunción ·{" "}
-                      {[base.death, base.deathPlace].filter(Boolean).join(", ")}
-                    </p>
-                  )}
+                  {base.status === "dead" &&
+                    (base.death || base.deathPlace) && (
+                      <div className="event">
+                        <small>Defunción</small>
+                        <span>{displayDate(base.death, longDates)}</span>
+                        <p>{base.deathPlace}</p>
+                      </div>
+                    )}
                   {base.notes && <p>{base.notes}</p>}
                   <div className="stack">
                     <button className="primary" onClick={() => P("Editar")}>
@@ -461,7 +474,7 @@ export function Workspace() {
                   <div className="two">
                     {(
                       [
-                        ...missingParents(parents),
+                        ...missingParents(biological),
                         "Hermano",
                         "Pareja",
                         "Hijo",
@@ -481,12 +494,20 @@ export function Workspace() {
                           className="link"
                           onClick={() => show(relative.id)}
                         >
-                          {l.type === "pair"
-                            ? "Pareja"
-                            : l.a === base.id
-                              ? "Descendiente"
-                              : "Progenitor"}{" "}
-                          · {full(relative)}
+                          <small>
+                            {l.type === "pair"
+                              ? "Pareja"
+                              : l.a === base.id
+                                ? { M: "Hijo", F: "Hija", U: "Hijo/a" }[
+                                    relative.sex
+                                  ]
+                                : {
+                                    M: "Padre",
+                                    F: "Madre",
+                                    U: "Padre o madre",
+                                  }[relative.sex]}
+                          </small>
+                          <span>{full(relative)}</span>
                         </button>
                         <div className="row">
                           <select

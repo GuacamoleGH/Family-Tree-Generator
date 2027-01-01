@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowDownUp } from "lucide-react";
 import {
   fresh,
+  eligibleChildren,
   addRelative,
   family,
   full,
@@ -27,7 +28,7 @@ export function Editor({
   action: Action;
   save: (tree: Tree, id: string) => Promise<void>;
 }) {
-  const { parents, partners, byId } = family(t, base?.id || "");
+  const { biological: parents, partners, byId } = family(t, base?.id || "");
   const [p, set] = useState<Person>(() =>
     action === "Editar"
       ? { ...base!, placeholder: false }
@@ -35,12 +36,26 @@ export function Editor({
           ...fresh(),
           status:
             !t.people.length && action === "Persona" ? "alive" : "unknown",
-          sex: action === "Madre" ? "F" : action === "Padre" ? "M" : "U",
+          sex:
+            action === "Pareja" && base
+              ? ({ F: "M", M: "F", U: "U" } as const)[base.sex]
+              : action === "Madre"
+                ? "F"
+                : action === "Padre"
+                  ? "M"
+                  : "U",
         },
   );
   const [photo, blob] = useState<Blob | null>(null);
   const [existing, link] = useState("");
   const [kind, K] = useState(action === "Pareja" ? pairs[0] : filiations[0]);
+  const [couple, setCouple] = useState(true);
+  const [excluded, exclude] = useState<string[]>([]);
+  const partner = byId.get(existing) ?? p;
+  const children =
+    action === "Pareja" ? eligibleChildren(t, base!, partner) : [];
+  const [adoptive, adopt] = useState<Person>(() => fresh());
+  const [adoptId, setAdoptId] = useState("");
   const [other, O] = useState(
     partners.length === 1 ? partners[0].id : partners.length ? "" : "none",
   );
@@ -76,6 +91,7 @@ export function Editor({
       <label>
         {label}
         <input
+          autoFocus={field === "name" && matchMedia("(pointer:fine)").matches}
           required={field === "name"}
           maxLength={150}
           value={String(p[field] ?? fallback)}
@@ -115,7 +131,27 @@ export function Editor({
       }
       if (action === "Hermano" && parents.length && !shared.length)
         throw Error("Selecciona al menos un progenitor común.");
-      await save(addRelative(t, item, action, base, kind, actual), item.id);
+      let next = addRelative(t, item, action, base, kind, actual, {
+        couple,
+        children: children.filter((c) => !excluded.includes(c.id)),
+      });
+      if (action === "Editar" && adoptId) {
+        const parent = byId.get(adoptId) ?? {
+          ...adoptive,
+          name: adoptive.name.trim(),
+        };
+        if (!parent.name)
+          throw Error("Escribe el nombre del progenitor adoptivo.");
+        next = addRelative(
+          next,
+          parent,
+          parent.sex === "F" ? "Madre" : "Padre",
+          item,
+          "Adoptiva",
+          [],
+        );
+      }
+      await save(next, item.id);
     } catch (err) {
       if (photoId)
         await pb
@@ -186,14 +222,51 @@ export function Editor({
                 su ficha más adelante.
               </p>
             ))}
-          <label>
-            {action === "Pareja" ? "Tipo de pareja" : "Filiación"}
-            <select value={kind} onChange={(e) => K(e.target.value)}>
-              {(action === "Pareja" ? pairs : filiations).map((k) => (
-                <option key={k}>{k}</option>
+          {(action === "Madre" || action === "Padre") &&
+            parents.length === 1 && (
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={couple}
+                  onChange={(e) => setCouple(e.target.checked)}
+                />
+                Vincular como pareja de {full(parents[0])}
+              </label>
+            )}
+          {!!children.length && (
+            <fieldset className="checkList">
+              <legend>
+                También es{" "}
+                {{ M: "padre", F: "madre", U: "progenitor" }[partner.sex]} de:
+              </legend>
+              {children.map((c) => (
+                <label key={c.id} className="row">
+                  <input
+                    type="checkbox"
+                    checked={!excluded.includes(c.id)}
+                    onChange={(e) =>
+                      exclude(
+                        e.target.checked
+                          ? excluded.filter((x) => x !== c.id)
+                          : [...excluded, c.id],
+                      )
+                    }
+                  />
+                  {full(c)}
+                </label>
               ))}
-            </select>
-          </label>
+            </fieldset>
+          )}
+          {action !== "Madre" && action !== "Padre" && (
+            <label>
+              {action === "Pareja" ? "Tipo de pareja" : "Filiación"}
+              <select value={kind} onChange={(e) => K(e.target.value)}>
+                {(action === "Pareja" ? pairs : filiations).map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+          )}
         </>
       )}
       {!existing && (
@@ -241,16 +314,77 @@ export function Editor({
               </select>
             </label>
           </div>
-          <div className="two">
-            {input("birth", "Nacimiento")}
+          <div className="stack dates">
+            {input("birth", "Nacimiento", "", "DD/MM/AAAA o solo año")}
+            <small className="dateHint">
+              Si no la sabes exacta, escribe «hacia 1950»
+            </small>
             {input("birthPlace", "Lugar de nacimiento")}
           </div>
-          <small className="dateHint">Ej.: 1890, 03/1890 o hacia 1890</small>
+
           {p.status === "dead" && (
-            <div className="two">
-              {input("death", "Defunción")}
+            <div className="stack dates">
+              {input("death", "Defunción", "", "DD/MM/AAAA o solo año")}
+              <small className="dateHint">
+                Si no la sabes exacta, escribe «hacia 1950»
+              </small>
               {input("deathPlace", "Lugar de defunción")}
             </div>
+          )}
+          {action === "Editar" && (
+            <details>
+              <summary>Añadir progenitor adoptivo</summary>
+              <div className="stack">
+                <label>
+                  Progenitor adoptivo
+                  <select
+                    value={adoptId}
+                    onChange={(e) => setAdoptId(e.target.value)}
+                  >
+                    <option value="">Sin cambios</option>
+                    <option value="+">Una persona nueva</option>
+                    {choices
+                      .filter((x) => !family(t, base!.id).parents.includes(x))
+                      .map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {full(x)}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                {adoptId === "+" && (
+                  <>
+                    <label>
+                      Nombre completo
+                      <input
+                        required
+                        maxLength={150}
+                        value={adoptive.name}
+                        onChange={(e) =>
+                          adopt({ ...adoptive, name: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Sexo del progenitor
+                      <select
+                        value={adoptive.sex}
+                        onChange={(e) =>
+                          adopt({
+                            ...adoptive,
+                            sex: e.target.value as Person["sex"],
+                          })
+                        }
+                      >
+                        <option value="U">Sin especificar</option>
+                        <option value="M">Hombre</option>
+                        <option value="F">Mujer</option>
+                      </select>
+                    </label>
+                  </>
+                )}
+              </div>
+            </details>
           )}
           <Crop onChange={blob} person={p} />
           {p.photo && (

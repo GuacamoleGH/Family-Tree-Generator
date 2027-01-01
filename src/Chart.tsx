@@ -52,8 +52,15 @@ export function Chart({
   const ref = useRef<HTMLDivElement>(null),
     stage = useRef<HTMLDivElement>(null);
   const graph = useMemo(() => layout(t), [t]);
+  const biological = useMemo(() => {
+    const ids = new Map(t.people.map((p) => [p.id, [] as string[]]));
+    for (const l of t.links)
+      if (l.type === "parent" && l.kind === "Biológica")
+        ids.get(l.b)!.push(l.a);
+    return ids;
+  }, [t]);
   const [folds, fold] = useState<Fold[]>([]);
-  useEffect(()=>fold([]),[t]);
+  useEffect(() => fold([]), [t]);
   const hidden = useMemo(() => hiddenNodes(graph.rel, folds), [graph, folds]);
   const shown = useMemo(
     () => graph.nodes.filter((n) => !hidden.has(n.p.id)),
@@ -93,7 +100,8 @@ export function Chart({
             (el.clientHeight - 70) / b.height,
           ),
         );
-    const inset = id && focus.panel && selected && el.clientWidth >= 768 ? 460 : 0;
+    const inset =
+      id && focus.panel && selected && el.clientWidth >= 768 ? 460 : 0;
     let x = (el.clientWidth - inset) / 2 - (b.left + b.width / 2) * k,
       y = el.clientHeight / 2 - (b.top + b.height / 2) * k;
     // Al abrir junto a un extremo, deja sitio para la generación contigua.
@@ -359,7 +367,7 @@ export function Chart({
             const label = labels.get(p.id);
             const r = graph.rel.get(p.id)!;
             const missing = missingParents(
-              [...r.Ascendientes].map((id) => graph.byId.get(id)!.p),
+              biological.get(p.id)!.map((id) => graph.byId.get(id)!.p),
             );
             const toLeft = (id: string) => graph.byId.get(id)!.x < x;
             const freeLeft = r.Parejas.size

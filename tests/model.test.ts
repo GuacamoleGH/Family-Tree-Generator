@@ -1,6 +1,11 @@
 import { test, expect } from "vitest";
 import {
   fresh,
+  age,
+  displayDate,
+  eligibleChildren,
+  family,
+  missingParents,
   suggest,
   parseDate,
   addRelative,
@@ -66,4 +71,45 @@ test("Hermanos con progenitor sin identificar", () => {
   );
   expect(data.links[0].a).toBe(data.links[1].a);
   expect(data.people[2].placeholder).toBe(true);
+});
+
+test("Una pareja comparte solo los hijos sin segundo progenitor y respeta las exclusiones", () => {
+  const base = addRelative(
+    { ...empty(), people: [dad] },
+    child,
+    "Hijo",
+    dad,
+    "Biológica",
+    [dad],
+  );
+  const step = addRelative(base, mom, "Pareja", dad, "Matrimonio", [], {
+    children: [],
+  });
+  expect(family(step, child.id).parents).toEqual([dad]);
+  const couple = addRelative(base, mom, "Pareja", dad, "Matrimonio", []);
+  expect(family(couple, child.id).parents).toEqual([dad, mom]);
+  expect(eligibleChildren(couple, dad, fresh())).toEqual([]);
+  expect(missingParents(family(couple, child.id).biological)).toEqual([]);
+  expect(() =>
+    addRelative(couple, fresh(), "Madre", child, "Biológica", []),
+  ).toThrow();
+  for (const join of [true, false]) {
+    const data = addRelative(base, mom, "Madre", child, "Biológica", [dad], {
+      couple: join,
+    });
+    expect(family(data, mom.id).partners.length).toBe(Number(join));
+    expect(data.people.length).toBe(3);
+  }
+});
+test("Edad cumplida, al fallecer y con años aproximados", () => {
+  expect(age({ ...dad, birth: "10/11/2006" }, new Date(2026, 10, 9))).toBe(
+    "19 años",
+  );
+  expect(
+    age({ ...dad, birth: "10/11/2006", status: "dead", death: "10/11/2026" }),
+  ).toBe("20 años");
+  expect(
+    age({ ...dad, birth: "hacia 1950", status: "dead", death: "2020" }),
+  ).toBe("≈ 70 años");
+  expect(displayDate("10/11/2006", true)).toBe("10 de noviembre de 2006");
 });
