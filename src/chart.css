@@ -33,9 +33,6 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-.wires circle {
-  fill: #7588a2;
-}
 .wires .couple {
   stroke: var(--muted);
 }
@@ -50,9 +47,6 @@
 .stage:not(.overview) .wires .lit:not(.couple) {
   stroke: var(--selection);
   stroke-width: 3;
-}
-.wires .lit circle {
-  fill: var(--selection);
 }
 .stage:not(.overview) .wires .lit.couple {
   stroke-width: 3;
@@ -113,11 +107,9 @@
 }
 .kin {
   color: var(--fg);
-  -webkit-line-clamp: 3;
-}
-.card:has(.long) .kin {
   -webkit-line-clamp: 2;
 }
+
 .mine .card {
   box-shadow:
     0 0 0 3px var(--bg),

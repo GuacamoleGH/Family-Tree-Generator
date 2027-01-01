@@ -92,7 +92,7 @@ export function Place({
           className="places"
           role="listbox"
           id={id + "-list"}
-          aria-label={"Sugerencias de "+label.toLowerCase()}
+          aria-label={"Sugerencias de " + label.toLowerCase()}
         >
           {items.map((s, i) => (
             <button

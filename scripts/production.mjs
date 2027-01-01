@@ -13,12 +13,15 @@ function checkFiles() {
     "pb_hooks/auth.pb.js",
     "pb_hooks/config.pb.js",
     "pb_hooks/security.pb.js",
+    "pb_hooks/session.pb.js",
+    "pb_hooks/places.pb.js",
     "pb_hooks/tree.pb.js",
     "pb_hooks/username.pb.js",
     "pb_migrations/1700000000_privacy.js",
     "pb_migrations/1700000001_history.js",
     "pb_migrations/1700000002_username.js",
     "pb_migrations/1700000003_bootstrap.js",
+    "pb_migrations/1700000004_sessions.js",
   ])
     accessSync(path, constants.R_OK);
   accessSync("pb_data", constants.R_OK | constants.W_OK | constants.X_OK);

@@ -115,6 +115,8 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
   await page
     .getByLabel("Mostrar descendientes de Javier López y Claudia Ruiz")
     .click();
+  await page.locator(".viewport").click({ position: { x: 4, y: 4 } });
+  await expect(page.locator(".chosen")).toHaveCount(0);
   const positions = () =>
     page
       .locator(".card")
@@ -133,6 +135,10 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
   await expect(page.locator(".card")).toHaveCount(9);
   await page.getByLabel("Acercar").click();
   await page.getByPlaceholder("Buscar persona").fill("sofia");
+  await page.getByLabel("Ajustar a pantalla").click();
+  await page.waitForTimeout(300);
+  await page.getByPlaceholder("Buscar persona").fill("sofia");
+  await page.screenshot({ path: ".tmp/search.png", animations: "disabled" });
   await page.locator(".results button").first().click();
   await expect(page.locator(".chosen strong")).toHaveText("Sofía Ruiz");
   await page.getByLabel("Volver a mí").click();
@@ -143,6 +149,8 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
   await page.reload();
   await expect(page.locator(".mine")).toBeVisible();
   await page.screenshot({ path: ".tmp/mobile.png", animations: "disabled" });
+  await page.locator(".mine .card").click();
+  await page.screenshot({ path: ".tmp/person.png", animations: "disabled" });
 });
 
 import { readFile } from "node:fs/promises";

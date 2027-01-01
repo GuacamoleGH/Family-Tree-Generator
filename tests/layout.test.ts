@@ -65,9 +65,9 @@ test("Solo las parejas separadas o divorciadas tienen línea discontinua", () =>
   }
 });
 
-test("Cuatro generaciones ordenadas por la posición de cada hijo", () => {
+test("Seis generaciones ordenadas por la posición de cada hijo", () => {
   const t: import("../src/model").Tree = { people: [], links: [], me: "1" };
-  for (let i = 1; i <= 15; i++) {
+  for (let i = 1; i <= 63; i++) {
     t.people.push({
       id: String(i),
       name: "Persona " + i,
@@ -94,10 +94,10 @@ test("Cuatro generaciones ordenadas por la posición de cada hijo", () => {
     t.people.reverse();
     const g = layout(t);
     const x = (i: number) => g.byId.get(String(i))!.x;
-    for (let i = 1; i <= 7; i++) {
+    for (let i = 1; i <= 31; i++) {
       expect(x(i * 2)).toBeLessThan(x(i * 2 + 1));
       expect((x(i * 2) + x(i * 2 + 1)) / 2).toBeCloseTo(x(i), 2);
-      if (i !== 1 && i !== 3 && i !== 7)
+      if (!Number.isInteger(Math.log2(i + 1)))
         expect(x(i * 2 + 1)).toBeLessThan(x(i * 2 + 2));
     }
   }

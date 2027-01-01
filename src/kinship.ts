@@ -123,7 +123,7 @@ export function kinship(t: Tree) {
         : kind === "Matrimonio"
           ? "Cónyuge"
           : kind === "Viudedad"
-            ? "Pareja · viudedad"
+            ? "Pareja (viudedad)"
             : "Pareja",
     );
   for (const { id } of partners(t.me)) {

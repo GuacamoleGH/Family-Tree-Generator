@@ -15,10 +15,8 @@ export type Wire = {
 };
 type Group = {
   members: string[];
-
   up: Set<Group>;
   rank: number;
-
   left: number;
 };
 export type Direction =
@@ -104,10 +102,8 @@ export function layout(t: Tree) {
   for (const p of t.people)
     groups.set(p.id, {
       members: [p.id],
-
       up: new Set(),
       rank: 0,
-
       left: 0,
     });
   // Solo se agrupan parejas o coprogenitores si pueden compartir generación.
@@ -296,6 +292,7 @@ export function layout(t: Tree) {
       (a, b) =>
         average(families.get(a)!.map(x)) - average(families.get(b)!.map(x)),
     );
+  const junctions = new Map<string, [number, number]>();
   const lanes = new Map<number, number[][]>();
   for (const [key, children] of families) {
     const ids = key.split(":"),
@@ -320,6 +317,7 @@ export function layout(t: Tree) {
     const bottom = row + parents.find((p) => p.y === row)!.height;
     const top = bottom + 32 + (28 * lane) / (lane + 2),
       lower = bottom + 70 + (19 * lane) / (lane + 2);
+    junctions.set(key, [mid, top]);
     const line = parents
       .map((p, i) =>
         p.y === row
@@ -393,7 +391,7 @@ export function layout(t: Tree) {
         adopted: false,
       });
     }
-  return { nodes, byId, wires, rel, families };
+  return { nodes, byId, wires, rel, families, junctions };
 }
 export function bounds(nodes: NodePos[]) {
   const left = Math.min(...nodes.map((n) => n.x)),

@@ -29,7 +29,12 @@ export function Editor({
   action: Action;
   save: (tree: Tree, id: string) => Promise<void>;
 }) {
-  const { biological: parents, partners, byId } = family(t, base?.id || "");
+  const {
+    biological: parents,
+    parents: allParents,
+    partners,
+    byId,
+  } = family(t, base?.id || "");
   const [p, set] = useState<Person>(() =>
     action === "Editar"
       ? { ...base!, placeholder: false }
@@ -80,7 +85,12 @@ export function Editor({
     shared.length === parents.length,
   );
   const choices = t.people
-    .filter((x) => x.id !== base?.id)
+    .filter(
+      (x) =>
+        x.id !== base?.id &&
+        (!(action === "Madre" || action === "Padre") ||
+          !allParents.includes(x)),
+    )
     .sort((a, b) => full(a).localeCompare(full(b), "es"));
   const options = choices.map((x) => (
     <option key={x.id} value={x.id}>
@@ -372,7 +382,7 @@ export function Editor({
                     <option value="">Sin cambios</option>
                     <option value="+">Una persona nueva</option>
                     {choices
-                      .filter((x) => !family(t, base!.id).parents.includes(x))
+                      .filter((x) => !allParents.includes(x))
                       .map((x) => (
                         <option key={x.id} value={x.id}>
                           {full(x)}

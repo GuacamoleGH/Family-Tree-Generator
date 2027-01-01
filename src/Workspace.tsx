@@ -28,7 +28,7 @@ import { kinship } from "./kinship";
 import { Chart } from "./Chart";
 type Panel = Action | "Ajustes" | "Ficha" | "Papelera" | "Importar";
 export function Workspace({ account }: { account: () => void }) {
-  const key = "raices-" + pb.authStore.record!.id;
+  const key = "raices-" + pb.authStore.record?.id;
   const [longDates, setLong] = useState(
     localStorage.getItem(key + "-dates") === "long",
   );
@@ -137,6 +137,7 @@ export function Workspace({ account }: { account: () => void }) {
       } else await load();
       setSaved(true);
       P(undefined);
+      select("");
       if (id) center(id);
       else if (
         !next ||

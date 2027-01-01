@@ -60,7 +60,7 @@ export function Chart({
     return ids;
   }, [t]);
   const [folds, fold] = useState<Fold[]>([]);
-  useEffect(() => fold([]), [t]);
+  useLayoutEffect(() => fold([]), [t]);
   const hidden = useMemo(() => hiddenNodes(graph.rel, folds), [graph, folds]);
   const shown = useMemo(
     () => graph.nodes.filter((n) => !hidden.has(n.p.id)),
@@ -76,13 +76,22 @@ export function Chart({
   const [hover, mark] = useState("");
   const trace = hover || highlighted;
   // Las líneas de hermanos comparten un tramo. Dibuja la activa al final.
-  const wires = useMemo(() => {
-    const normal: typeof graph.wires = [],
-      active: typeof graph.wires = [];
-    for (const w of graph.wires)
-      (w.ids.includes(trace) ? active : normal).push(w);
-    return normal.concat(active);
-  }, [graph, trace]);
+  const wireGroups = useMemo(() => {
+    const groups = new Map<string, typeof graph.wires>();
+    for (const wire of graph.wires) {
+      if (wire.ids.some((id) => hidden.has(id))) continue;
+      const key = wire.pair
+        ? "pair-" + wire.ids.join(":")
+        : wire.ids.slice(0, -1).join(":");
+      const list = groups.get(key) ?? [];
+      if (wire.ids.includes(trace)) list.push(wire);
+      else list.unshift(wire);
+      groups.set(key, list);
+    }
+    const active = (list: typeof graph.wires) =>
+      Number(list.at(-1)!.ids.includes(trace));
+    return [...groups].sort((a, b) => active(a[1]) - active(b[1]));
+  }, [graph, trace, hidden]);
   const anim = useRef(0);
   function frame(id = "", initial = false) {
     const el = ref.current,
@@ -90,8 +99,17 @@ export function Chart({
     if (!el || !control) return;
     const target = graph.byId.get(id);
     const b = bounds(target ? [target] : shown.length ? shown : graph.nodes);
+    const inset =
+      id && focus.panel && selected && el.clientWidth >= 768 ? 460 : 0;
     const k = target
-      ? Math.min(el.clientWidth < 650 ? 1 : 1.05, (el.clientWidth - 52) / W)
+      ? Math.min(
+          focus.panel && !initial && view.k >= 0.5
+            ? view.k
+            : el.clientWidth < 650
+              ? 1
+              : 1.05,
+          (el.clientWidth - inset - 52) / W,
+        )
       : Math.max(
           0.001,
           Math.min(
@@ -100,8 +118,7 @@ export function Chart({
             (el.clientHeight - 70) / b.height,
           ),
         );
-    const inset =
-      id && focus.panel && selected && el.clientWidth >= 768 ? 460 : 0;
+
     let x = (el.clientWidth - inset) / 2 - (b.left + b.width / 2) * k,
       y = el.clientHeight / 2 - (b.top + b.height / 2) * k;
     // Al abrir junto a un extremo, deja sitio para la generación contigua.
@@ -230,7 +247,7 @@ export function Chart({
         (n.y + n.height) * view.k + view.y > -200 &&
         n.y * view.k + view.y < view.h + 200),
   );
-  const visibleIds = new Set(visible.map((n) => n.p.id));
+
   function toggle(
     id: string,
     d: Direction,
@@ -300,26 +317,33 @@ export function Chart({
                 strokeDasharray={w.adopted ? "7 5" : undefined}
               />
             ))}
-            {wires.map((w) =>
-              w.ids.some((id) => hidden.has(id)) ||
-              !w.ids.some((id) => visibleIds.has(id)) ? null : (
-                <g
-                  key={(w.pair ? "pair-" : "child-") + w.ids.join(":")}
-                  className={
-                    (w.pair ? "couple " : "") +
-                    (w.ids.includes(trace) ? "lit" : "")
-                  }
-                >
-                  <title>{w.label}</title>
-                  <path className="under" d={w.path} />
+            {wireGroups.map(([key, list]) => (
+              <g key={key}>
+                {view.k >= 0.18 && (
                   <path
-                    d={w.path}
-                    strokeDasharray={w.adopted || w.former ? "7 5" : undefined}
+                    className="under"
+                    d={list.map((w) => w.path).join("")}
                   />
-                  {w.dot && <circle cx={w.dot[0]} cy={w.dot[1]} r="4" />}
-                </g>
-              ),
-            )}
+                )}
+                {list.map((w) => (
+                  <g
+                    key={w.ids.join(":")}
+                    className={
+                      (w.pair ? "couple " : "") +
+                      (w.ids.includes(trace) ? "lit" : "")
+                    }
+                  >
+                    <title>{w.label}</title>
+                    <path
+                      d={w.path}
+                      strokeDasharray={
+                        w.adopted || w.former ? "7 5" : undefined
+                      }
+                    />
+                  </g>
+                ))}
+              </g>
+            ))}
           </svg>
           {view.k >= 0.18 &&
             Array.from(graph.families, ([key, kids]) => {
@@ -331,17 +355,24 @@ export function Chart({
               if (!parents.length) return null;
               const anchor = parents[0];
               const targets = kids.map((k) => k.p.id);
-              const left =
-                parents.length === 1
-                  ? anchor.x + W / 2
-                  : (anchor.x + parents.at(-1)!.x + W) / 2;
+              const [left, top] =
+                parents.length === ids.length
+                  ? graph.junctions.get(key)!
+                  : [anchor.x + W / 2, anchor.y + anchor.height + 32];
+              if (
+                left * view.k + view.x < -40 ||
+                left * view.k + view.x > view.w + 40 ||
+                top * view.k + view.y < -40 ||
+                top * view.k + view.y > view.h + 40
+              )
+                return null;
               return toggle(
                 anchor.p.id,
                 "Descendientes",
                 targets,
                 "children",
                 ChevronDown,
-                { left, top: anchor.y + anchor.height + 32 },
+                { left, top },
                 parents.map((n) => full(n.p)).join(" y "),
                 key,
               );
