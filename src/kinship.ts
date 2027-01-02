@@ -1,4 +1,4 @@
-import { full, type Person, type Tree } from "./model";
+import { type Person, type Tree } from "./model";
 type Step = { id: string; way: "up" | "down" | "partner"; kind: string };
 const former = (s: string) => s === "Divorcio" || s === "Separación";
 function word(p: Person, m: string, f: string, u: string) {
@@ -30,42 +30,40 @@ function kin(p: Person, up: number, down: number, half: boolean) {
     return half
       ? noun("Medio hermano", "Media hermana", "Un progenitor en común")
       : noun("Hermano", "Hermana", "Hermano/a");
-  if (down === 1)
+  if (down === 1 && up <= 4)
     return [
-      "",
-      "",
-      noun("Tío", "Tía", "Hermano/a de un progenitor"),
-      noun("Tío abuelo", "Tía abuela", "Hermano/a de un abuelo"),
-      noun("Tío bisabuelo", "Tía bisabuela", "Hermano/a de un bisabuelo"),
+      ,
+      ,
+      noun("Tío", "Tía", "Tío/a"),
+      noun("Tío abuelo", "Tía abuela", "Tío/a abuelo/a"),
+      noun("Tío bisabuelo", "Tía bisabuela", "Tío/a bisabuelo/a"),
     ][up];
-  if (up === 1)
+  if (up === 1 && down <= 4)
     return [
-      "",
-      "",
-      noun("Sobrino", "Sobrina", "Descendiente de un hermano/a"),
-      noun("Sobrino nieto", "Sobrina nieta", "Nieto/a de un hermano/a"),
-      noun(
-        "Sobrino bisnieto",
-        "Sobrina bisnieta",
-        "Bisnieto/a de un hermano/a",
-      ),
+      ,
+      ,
+      noun("Sobrino", "Sobrina", "Sobrino/a"),
+      noun("Sobrino nieto", "Sobrina nieta", "Sobrino/a nieto/a"),
+      noun("Sobrino bisnieto", "Sobrina bisnieta", "Sobrino/a bisnieto/a"),
     ][down];
-  if (up === down)
+  if (up === 2 && down === 3)
+    return noun("Sobrino segundo", "Sobrina segunda", "Sobrino/a segundo/a");
+  if (up === 3 && down === 2)
+    return noun("Tío segundo", "Tía segunda", "Tío/a segundo/a");
+  if (up === down && up <= 4)
     return [
-      "",
-      "",
-      noun("Primo hermano", "Prima hermana", "Primo/a de primer grado"),
-      noun("Primo segundo", "Prima segunda", "Primo/a de segundo grado"),
-      noun("Primo tercero", "Prima tercera", "Primo/a de tercer grado"),
+      ,
+      ,
+      noun("Primo hermano", "Prima hermana", "Primo/a hermano/a"),
+      noun("Primo segundo", "Prima segunda", "Primo/a segundo/a"),
+      noun("Primo tercero", "Prima tercera", "Primo/a tercero/a"),
     ][up];
+  return noun("Primo", "Prima", "Primo/a");
 }
 export function kinship(t: Tree) {
   const result = new Map<string, string>();
   const byId = new Map(t.people.map((p) => [p.id, p]));
-  if (!byId.has(t.me)) {
-    for (const p of t.people) result.set(p.id, "Marca tu ficha como «Yo»");
-    return result;
-  }
+  if (!byId.has(t.me)) return result;
   const graph = new Map(t.people.map((p) => [p.id, [] as Step[]]));
   for (const { a, b, type, kind } of t.links) {
     graph
@@ -128,46 +126,38 @@ export function kinship(t: Tree) {
     );
   for (const { id } of partners(t.me)) {
     for (const e of edges(id, "up"))
-      offer(
-        e.id,
-        2,
-        word(byId.get(e.id)!, "Suegro", "Suegra", "Progenitor de mi pareja"),
-      );
+      offer(e.id, 2, word(byId.get(e.id)!, "Suegro", "Suegra", "Suegro/a"));
     for (const e of edges(id, "down"))
       offer(
         e.id,
         2,
-        word(
-          byId.get(e.id)!,
-          "Hijastro",
-          "Hijastra",
-          "Descendiente de mi pareja",
-        ),
+        word(byId.get(e.id)!, "Hijastro", "Hijastra", "Hijastro/a"),
       );
     for (const s of siblings(id)) inLaw(s);
   }
   for (const s of siblings(t.me)) for (const e of partners(s)) inLaw(e.id);
   for (const d of edges(t.me, "down"))
     for (const e of partners(d.id))
-      offer(
-        e.id,
-        2,
-        word(byId.get(e.id)!, "Yerno", "Nuera", "Pareja de mi descendiente"),
-      );
-  for (const parent of mine)
-    for (const sibling of siblings(parent))
+      offer(e.id, 2, word(byId.get(e.id)!, "Yerno", "Nuera", "Yerno o nuera"));
+  for (const [ancestor, depth] of ancestors) {
+    if (depth !== 1 && depth !== 2) continue;
+    for (const sibling of siblings(ancestor))
       for (const partner of partners(sibling)) {
+        const p = byId.get(partner.id)!;
         offer(
           partner.id,
-          4,
-          word(
-            byId.get(partner.id)!,
-            "Tío político",
-            "Tía política",
-            "Pareja de un tío/a",
-          ),
+          depth + 3,
+          depth === 1
+            ? word(p, "Tío político", "Tía política", "Tío/a político/a")
+            : word(
+                p,
+                "Tío abuelo político",
+                "Tía abuela política",
+                "Tío/a abuelo/a político/a",
+              ),
         );
       }
+  }
   for (const id of mine)
     for (const e of partners(id))
       if (e.id !== t.me) {
@@ -178,7 +168,7 @@ export function kinship(t: Tree) {
             byId.get(e.id)!,
             "Padrastro",
             "Madrastra",
-            "Pareja de mi progenitor",
+            "Padrastro o madrastra",
           ),
         );
         for (const child of edges(e.id, "down"))
@@ -189,33 +179,10 @@ export function kinship(t: Tree) {
               byId.get(child.id)!,
               "Hermanastro",
               "Hermanastra",
-              "Descendiente de la pareja de mi progenitor",
+              "Hermanastro/a",
             ),
           );
       }
-  // Una ruta más corta puede incluir parejas o relaciones sin término habitual.
-  const paths = new Map([[t.me, { d: 0, via: "Yo" }]]);
-  for (const [id, path] of paths) {
-    for (const e of graph.get(id)!) {
-      if (paths.has(e.id)) continue;
-      const label =
-        e.way === "up"
-          ? "Progenitor"
-          : e.way === "down"
-            ? "Descendiente"
-            : former(e.kind)
-              ? "Expareja"
-              : "Pareja";
-      const via =
-        label +
-        " de " +
-        full(byId.get(id)!) +
-        (path.d > 1 ? " (" + path.via.toLowerCase() + ")" : "");
-      paths.set(e.id, { d: path.d + 1, via });
-      offer(e.id, path.d + 1, via);
-    }
-  }
-  for (const p of t.people)
-    if (!result.has(p.id)) result.set(p.id, "Sin vínculo conocido");
+  // Sin término habitual por afinidad, se omite la etiqueta.
   return result;
 }
