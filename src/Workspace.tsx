@@ -1,4 +1,11 @@
-import { Download, Upload, Settings, UserRound, LogOut } from "lucide-react";
+import {
+  Ellipsis,
+  Download,
+  Upload,
+  Settings,
+  UserRound,
+  LogOut,
+} from "lucide-react";
 import { logout } from "./session";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X, Search, Plus, Trash2, Pencil, Undo2, Star } from "lucide-react";
@@ -42,6 +49,7 @@ export function Workspace({ account }: { account: () => void }) {
     [selected, select] = useState(""),
     [query, Q] = useState(""),
     [notice, N] = useState("");
+  const [options, expand] = useState("");
   const [menu, M] = useState(false);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -61,6 +69,7 @@ export function Workspace({ account }: { account: () => void }) {
     Q("");
   }
   function show(id: string) {
+    expand("");
     select(id);
     F({ id, panel: true });
     P("Ficha");
@@ -501,9 +510,11 @@ export function Workspace({ account }: { account: () => void }) {
                     <Avatar p={base} />
                     <div>
                       <h2>{full(base)}</h2>
-                      <p style={{ color: "var(--accent)" }}>
-                        {labels.get(base.id)}
-                      </p>
+                      {labels.has(base.id) && (
+                        <p style={{ color: "var(--accent)" }}>
+                          {labels.get(base.id)}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="facts">
@@ -572,8 +583,9 @@ export function Workspace({ account }: { account: () => void }) {
                   {!!near.length && <h3>Relaciones directas</h3>}
                   {near.map((l) => {
                     const relative = byId.get(l.a === base.id ? l.b : l.a)!;
+                    const key = [l.a, l.b, l.type].join(":");
                     return (
-                      <div key={l.a + l.b + l.type} className="relative">
+                      <div key={key} className="relative">
                         <button
                           className="link"
                           onClick={() => show(relative.id)}
@@ -593,43 +605,57 @@ export function Workspace({ account }: { account: () => void }) {
                           </small>
                           <span>{full(relative)}</span>
                         </button>
-                        <div className="row">
-                          <select
-                            aria-label="Modificar relación"
-                            style={{ flex: 1 }}
-                            value={l.kind}
-                            onChange={(e) =>
-                              commit({
-                                ...tree,
-                                links: tree.links.map((x) =>
-                                  x === l ? { ...x, kind: e.target.value } : x,
-                                ),
-                              })
-                            }
-                          >
-                            {(l.type === "pair" ? pairs : filiations).map(
-                              (k) => (
-                                <option key={k}>{k}</option>
-                              ),
-                            )}
-                          </select>
-                          <button
-                            className="danger"
-                            onClick={() => {
-                              if (
-                                confirm(
-                                  "¿Quitar solo este vínculo? Las fichas se conservarán.",
-                                )
-                              )
+                        <button
+                          className="icon"
+                          aria-label={
+                            "Opciones de relación con " + full(relative)
+                          }
+                          aria-expanded={options === key}
+                          onClick={() => expand(options === key ? "" : key)}
+                        >
+                          <Ellipsis />
+                        </button>
+                        {options === key && (
+                          <div className="row">
+                            <select
+                              aria-label="Modificar relación"
+                              style={{ flex: 1 }}
+                              value={l.kind}
+                              onChange={(e) =>
                                 commit({
                                   ...tree,
-                                  links: tree.links.filter((x) => x !== l),
-                                });
-                            }}
-                          >
-                            Desvincular
-                          </button>
-                        </div>
+                                  links: tree.links.map((x) =>
+                                    x === l
+                                      ? { ...x, kind: e.target.value }
+                                      : x,
+                                  ),
+                                })
+                              }
+                            >
+                              {(l.type === "pair" ? pairs : filiations).map(
+                                (k) => (
+                                  <option key={k}>{k}</option>
+                                ),
+                              )}
+                            </select>
+                            <button
+                              className="danger"
+                              onClick={() => {
+                                if (
+                                  confirm(
+                                    "¿Quitar solo este vínculo? Las fichas se conservarán.",
+                                  )
+                                )
+                                  commit({
+                                    ...tree,
+                                    links: tree.links.filter((x) => x !== l),
+                                  });
+                              }}
+                            >
+                              Desvincular
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

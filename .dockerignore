@@ -12,6 +12,7 @@ src/**
 !src/*.tsx
 !src/*.css
 !src/*.svg
+!src/logo.png
 !scripts/
 scripts/**
 !scripts/setup.mjs

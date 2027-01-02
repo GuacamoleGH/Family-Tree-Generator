@@ -88,7 +88,6 @@ header {
   font-weight: 800;
   letter-spacing: -1px;
 }
-.brand svg,
 .link {
   color: var(--accent);
   font-style: normal;

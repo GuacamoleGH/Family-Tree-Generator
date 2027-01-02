@@ -152,8 +152,21 @@ export function Chart({
     if (!el || !control) return;
     const target = graph.byId.get(id);
     const b = bounds(target ? [target] : shown.length ? shown : graph.nodes);
-    const inset =
-      id && focus.panel && selected && el.clientWidth >= 768 ? 460 : 0;
+    const panel =
+      id && focus.panel && selected
+        ? document
+            .querySelector(".detailOverlay .panel")
+            ?.getBoundingClientRect()
+        : null;
+    const rect = el.getBoundingClientRect();
+    const availableWidth =
+      panel && panel.left - rect.left >= 180
+        ? panel.left - rect.left
+        : rect.width;
+    const availableHeight =
+      panel && panel.top - rect.top >= 120
+        ? Math.min(rect.height, panel.top - rect.top)
+        : rect.height;
     const k = target
       ? Math.min(
           focus.panel && !initial && view.k >= 0.5
@@ -161,7 +174,8 @@ export function Chart({
             : el.clientWidth < 650
               ? 1
               : 1.05,
-          (el.clientWidth - inset - 52) / W,
+          (availableWidth - 36) / W,
+          Math.max(0.45, (availableHeight - 28) / b.height),
         )
       : Math.max(
           0.65,
@@ -172,8 +186,8 @@ export function Chart({
           ),
         );
 
-    let x = (el.clientWidth - inset) / 2 - (b.left + b.width / 2) * k,
-      y = el.clientHeight / 2 - (b.top + b.height / 2) * k;
+    let x = availableWidth / 2 - (b.left + b.width / 2) * k,
+      y = availableHeight / 2 - (b.top + b.height / 2) * k;
     if (
       !target &&
       (b.width * k > el.clientWidth || b.height * k > el.clientHeight)
@@ -185,7 +199,7 @@ export function Chart({
         y = el.clientHeight / 2 - (n.y + n.height / 2) * k;
     }
     // Al abrir junto a un extremo, deja sitio para la generación contigua.
-    if (initial && target) {
+    if (initial && target && !panel) {
       const roomX = Math.max(0, (el.clientWidth - W * k) / 2 - 42);
       const roomY = Math.max(0, (el.clientHeight - target.height * k) / 2 - 40);
       if (target.x === box.left && box.width > W)
@@ -271,7 +285,11 @@ export function Chart({
     const resize = () => {
       const el = ref.current;
       if (!el) return;
-      if (el.clientWidth !== view.w) frame(highlighted || current.p.id, true);
+      if (
+        el.clientWidth !== view.w ||
+        (el.clientHeight !== view.h && focus.panel && selected)
+      )
+        frame(highlighted || current.p.id, true);
       else if (el.clientHeight !== view.h)
         setView((v) => ({ ...v, h: el.clientHeight }));
     };

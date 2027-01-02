@@ -151,6 +151,8 @@ label.row {
 }
 .relative {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
@@ -439,8 +441,9 @@ input[type="checkbox"] {
     font-size: 20px;
     gap: 5px;
   }
-  .brand svg {
-    width: 26px;
+  .brand img {
+    width: 36px;
+    height: 36px;
   }
 }
 @media (max-width: 680px) {
@@ -520,12 +523,13 @@ input[type="checkbox"] {
   font-weight: 500;
 }
 .relative {
-  padding-block: 10px;
+  padding-block: 4px;
   border-top: 1px solid var(--line);
 }
 .relative .link {
   display: grid;
-  grid-template-columns: 85px 1fr;
+  grid-template-columns: 78px minmax(0, 1fr);
+  padding: 4px 0;
   gap: 8px;
   font-size: 1rem;
 }
@@ -567,4 +571,47 @@ input[type="checkbox"] {
 }
 .source a {
   color: inherit;
+}
+
+body:has(.workspace) {
+  overflow: hidden;
+}
+.overlay:has(.panel) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+.panel {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.profile > div,
+.event > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.relative + .relative {
+  margin-top: -16px;
+}
+.relative .row {
+  grid-column: 1/-1;
+}
+.relative .icon {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.relative .icon[aria-expanded="true"] {
+  background: var(--card);
+  color: var(--accent);
+}
+@media (max-width: 680px) and (min-height: 520px) {
+  .detailOverlay .panel {
+    height: 56dvh;
+    width: 100%;
+    align-self: end;
+    border-radius: 18px 18px 0 0;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+  }
 }

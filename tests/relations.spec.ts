@@ -64,6 +64,17 @@ test("Pareja, filiación, desvincular, corregir y añadir un progenitor adoptivo
   await page.getByLabel("Volver a mí").click();
   await button("Lara").click();
   await expect(dialog.getByText("Añadir madre")).toHaveCount(0);
+  await expect(dialog.getByText("Desvincular")).toHaveCount(0);
+  await dialog.locator(".relative .link").filter({ hasText: "Ana" }).click();
+  await expect(dialog.locator(".profile h2")).toHaveText("Ana");
+  await dialog.locator(".relative .link").filter({ hasText: "Lara" }).click();
+  await page.waitForTimeout(330);
+  const card = (await page.locator(".chosen").boundingBox())!;
+  expect(card.x + card.width / 2).toBeCloseTo(
+    (await dialog.boundingBox())!.x / 2,
+    0,
+  );
+  await page.getByLabel("Opciones de relación con Ana").click();
   page.once("dialog", (d) => d.accept());
   await dialog
     .locator(".relative")
@@ -89,6 +100,7 @@ test("Pareja, filiación, desvincular, corregir y añadir un progenitor adoptivo
   await button("Guardar cambios").click();
   await expect(page.locator(".card")).toHaveCount(4);
   await button("Lara").click();
+  await page.getByLabel("Opciones de relación con Cris").click();
   await expect(
     dialog.locator(".relative").filter({ hasText: "Cris" }).locator("select"),
   ).toHaveValue("Adoptiva");

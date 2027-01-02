@@ -1,14 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
-import {
-  X,
-  Sun,
-  Moon,
-  TreeDeciduous,
-  LogOut,
-  UserRound,
-  Trash2,
-} from "lucide-react";
+import { X, Sun, Moon, LogOut, UserRound, Trash2 } from "lucide-react";
+import logo from "./logo.png";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
 import { pb, users, errorText } from "./api";
@@ -45,7 +38,7 @@ function App() {
     <>
       <header>
         <div className="brand">
-          <TreeDeciduous size={31} strokeWidth={2.3} />
+          <img src={logo} alt="" width={44} height={44} />
           Raíces
         </div>
         <div className="spacer" />

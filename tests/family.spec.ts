@@ -48,6 +48,14 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   await page.getByLabel("Nombre *").fill("Ana");
   await btn("Añadir madre").click();
   await page.getByText("Ana Soto", { exact: true }).first().click();
+  await page.waitForTimeout(330);
+  const card = (await page.locator(".chosen .card").boundingBox())!;
+  expect(card.y + card.height).toBeLessThan(
+    (await page.locator(".panel").boundingBox())!.y,
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(
+    740,
+  );
   await btn("Editar").click();
   await expect(page.getByLabel("Defunción", { exact: true })).toHaveCount(0);
   await page.getByLabel("Estado").selectOption("dead");
