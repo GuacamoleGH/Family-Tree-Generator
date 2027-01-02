@@ -103,7 +103,7 @@ export function Chart({
     [original, folds],
   );
   const graph = useMemo(
-    () => (hidden.size ? foldedLayout(t, hidden) : original),
+    () => (hidden.size ? foldedLayout(t, hidden, original.rel) : original),
     [t, hidden, original],
   );
   const shown = graph.nodes;

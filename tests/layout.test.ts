@@ -9,7 +9,7 @@ import {
   hiddenNodes,
   type Direction,
 } from "../src/layout";
-import { complex } from "./fixture";
+import { complex, portrait } from "./fixture";
 test("1.000 personas, primos casados, adopción, varias parejas y diez generaciones", () => {
   const t = complex(1000);
   t.people[0].second = "Fernández de la Fuente ".repeat(5);
@@ -114,6 +114,28 @@ test("Seis generaciones ordenadas por la posición de cada hijo", () => {
       if (!Number.isInteger(Math.log2(i + 1)))
         expect(x(i * 2 + 1)).toBeLessThan(x(i * 2 + 2));
     }
+  }
+});
+
+test("Los tíos y sus parejas quedan del lado del padre o la madre al plegar ramas", () => {
+  const t = portrait();
+  // El orden alfabético de los bisabuelos no debe invertir las ramas.
+  t.people.find((p) => p.id === "8")!.name = "Andrés";
+  const g = layout(t);
+  for (const hidden of [
+    new Set<string>(),
+    hiddenNodes(g.rel, [["2", "Hermanos"]]),
+    hiddenNodes(g.rel, [["3", "Hermanos"]]),
+    hiddenNodes(g.rel, [["2", "Descendientes"]]),
+  ]) {
+    const { byId } = foldedLayout(t, hidden);
+    const x = (id: string) => byId.get(id)!.x;
+    expect(x("2")).toBeLessThan(x("3"));
+    expect(x("5")).toBeLessThan(x("6"));
+    for (const id of ["16", "17"])
+      if (!hidden.has(id)) expect(x(id)).toBeLessThan(x("2"));
+    for (const id of ["19", "20", "22", "23"])
+      if (!hidden.has(id)) expect(x(id)).toBeGreaterThan(x("3"));
   }
 });
 

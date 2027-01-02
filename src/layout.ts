@@ -123,14 +123,21 @@ export function hiddenNodes(rel: ReturnType<typeof neighbors>, folds: Fold[]) {
   }
   return hidden;
 }
-export function foldedLayout(t: Tree, hidden: Set<string>) {
-  return layout({
-    ...t,
-    people: t.people.filter((p) => !hidden.has(p.id)),
-    links: t.links.filter((l) => !hidden.has(l.a) && !hidden.has(l.b)),
-  });
+export function foldedLayout(
+  t: Tree,
+  hidden: Set<string>,
+  original = neighbors(t),
+) {
+  return layout(
+    {
+      ...t,
+      people: t.people.filter((p) => !hidden.has(p.id)),
+      links: t.links.filter((l) => !hidden.has(l.a) && !hidden.has(l.b)),
+    },
+    original,
+  );
 }
-export function layout(t: Tree) {
+export function layout(t: Tree, original?: ReturnType<typeof neighbors>) {
   // La geometría no depende del orden de inserción ni del sentido de las parejas.
   const people = new Map(t.people.map((p) => [p.id, p]));
   const compare = (a: string, b: string) => {
@@ -223,6 +230,33 @@ export function layout(t: Tree) {
     return g.left + g.members.indexOf(id);
   };
   const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  // Los hermanos de cada ascendiente van por fuera de su lado de la pareja.
+  // Se mueve el grupo entero para mantener juntas las parejas de los tíos.
+  // Conserva la línea directa aunque el plegado oculte la ficha «Yo».
+  const lineage = original ?? rel;
+  const ancestors = new Set(lineage.get(t.me)?.Ascendientes);
+  for (const id of ancestors)
+    for (const parent of lineage.get(id)!.Ascendientes) ancestors.add(parent);
+  const direct = new Set(
+    blocks.filter((g) => g.members.some((id) => ancestors.has(id))),
+  );
+  const branches = new Map<Group, { anchor: Group; side: number }>();
+  for (const anchor of direct) {
+    const parents = anchor.members.filter((id) => ancestors.has(id));
+    if (parents.length < 2) continue;
+    for (const [i, id] of parents.entries()) {
+      const side = i === 0 ? -1 : 1;
+      for (const sibling of rel.get(id)!.Hermanos) {
+        const group = groups.get(sibling)!;
+        if (
+          group.rank === anchor.rank &&
+          !direct.has(group) &&
+          !branches.has(group)
+        )
+          branches.set(group, { anchor, side });
+      }
+    }
+  }
   // Ordena por la ficha concreta del hijo (también dentro de una pareja).
   // Agrupa los bloques contiguos que se solaparían y desplázalos juntos.
   function align(row: Group[], dir: "Ascendientes" | "Descendientes") {
@@ -235,7 +269,15 @@ export function layout(t: Tree) {
       desired.set(g, anchors.length ? average(anchors) : g.left);
     }
     const center = (g: Group) => desired.get(g)! + (g.members.length - 1) / 2;
-    row.sort((a, b) => center(a) - center(b));
+    row.sort((a, b) => {
+      const left = branches.get(a),
+        right = branches.get(b);
+      return (
+        center(left?.anchor ?? a) - center(right?.anchor ?? b) ||
+        (left?.side ?? 0) - (right?.side ?? 0) ||
+        center(a) - center(b)
+      );
+    });
     let offset = 0;
     const runs: { start: number; sum: number; n: number }[] = [];
     for (const [i, g] of row.entries()) {
