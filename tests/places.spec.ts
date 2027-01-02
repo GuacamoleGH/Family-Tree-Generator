@@ -19,6 +19,29 @@ test("Lugares locales sin tildes, teclado, tacto y texto libre", async ({
   await page.getByRole("button", { name: "Crear cuenta" }).tap();
   await page.getByText("Crear mi ficha").tap();
   const place = page.getByLabel("Lugar de nacimiento", { exact: true });
+  expect(
+    (
+      await page.request.post("/api/raices/places", { data: { q: "mal" } })
+    ).status(),
+  ).toBe(401);
+  await place.fill("Mál");
+  await expect(
+    page.getByRole("option", {
+      name: "Málaga, Andalucía, España",
+      exact: true,
+    }),
+  ).toBeInViewport();
+  await page.route(
+    "**/api/raices/places",
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { message: "Lugares no disponibles" },
+      }),
+    { times: 1 },
+  );
+  await place.fill("no disponible");
+  await expect(page.getByText("Lugares no disponibles")).toBeInViewport();
   await place.fill("gu");
   await expect(
     page.getByRole("option").filter({ hasText: "España" }).first(),

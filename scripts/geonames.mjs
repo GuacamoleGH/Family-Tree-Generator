@@ -10,10 +10,11 @@ import {
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-const root = "geo_data";
+const root = process.env.RAICES_GEO_DIR || "geo_data";
 const source = "https://download.geonames.org/export/dump/";
 async function download(name) {
   const path = join(root, name);
+  if (process.argv.includes("--offline")) return readFile(path);
   const cached = await stat(path).catch(() => null);
   const headers = cached
     ? { "If-Modified-Since": cached.mtime.toUTCString() }
@@ -134,7 +135,31 @@ async function* dumps() {
     yield new TextDecoder().decode(bytes);
   }
 }
-if (import.meta.main) {
+async function verify(dir) {
+  const version = await readFile(join(dir, "current"), "utf8");
+  if (!/^[a-f0-9-]{36}$/.test(version)) throw Error("Versión no válida");
+  let total = 0;
+  const samples = new Set([
+    "malaga, andalucia, espana",
+    "guaro, malaga, andalucia, espana",
+  ]);
+  for (let i = 0; i < 256; i++) {
+    const rows = JSON.parse(
+      await readFile(join(dir, version + "-" + i + ".json"), "utf8"),
+    );
+    for (const [q, , es] of rows) {
+      if ((q.charCodeAt(0) * 31 + q.charCodeAt(1)) % 256 !== i)
+        throw Error("Prefijo incorrecto");
+      if (es) samples.delete(q);
+      total++;
+    }
+  }
+  if (samples.size)
+    throw Error("Faltan lugares en el índice: " + [...samples].join("; "));
+  console.log("Índice legible. Málaga y Guaro disponibles. Registros:", total);
+}
+if (import.meta.main && process.argv.includes("--check")) await verify(root);
+else if (import.meta.main) {
   await mkdir(root, { recursive: true });
   const a = admin(await download("admin1CodesASCII.txt"));
   const b = admin(await download("admin2Codes.txt"));
@@ -144,4 +169,5 @@ if (import.meta.main) {
     "GeoNames CC BY 4.0. Lugares indexados",
     await publish(root, a, b, dumps()),
   );
+  await verify(root);
 }

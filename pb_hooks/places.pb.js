@@ -3,7 +3,15 @@ routerAdd(
   "/api/raices/places",
   (e) => {
     // El navegador envía el texto ya normalizado. Nunca se usa como ruta.
-    const q = e.requestInfo().body.q;
+    const raw = e.requestInfo().body.q;
+    const q =
+      typeof raw === "string"
+        ? raw
+            .trim()
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+        : "";
     if (typeof q !== "string" || q.length < 2 || q.length > 180)
       return e.json(200, []);
     const dir = ($os.getenv("RAICES_GEO_DIR") || "geo_data") + "/";
@@ -11,12 +19,13 @@ routerAdd(
     let rows;
     try {
       const version = toString($os.readFile(dir + "current"));
-      if (!/^[a-f0-9-]{36}$/.test(version)) return e.json(200, []);
+      if (!/^[a-f0-9-]{36}$/.test(version)) throw Error("Índice no válido");
       rows = JSON.parse(
         toString($os.readFile(dir + version + "-" + hash + ".json")),
       );
+      if (!Array.isArray(rows)) throw Error("Índice no válido");
     } catch {
-      return e.json(200, []);
+      return e.json(503, { message: "Lugares no disponibles" });
     }
     const matches = [[], [], [], []];
     for (const [key, label, spain] of rows) {

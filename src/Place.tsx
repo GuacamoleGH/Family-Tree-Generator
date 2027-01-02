@@ -13,10 +13,12 @@ export function Place({
 }) {
   const id = useId();
   const [active, open] = useState(false);
+  const [unavailable, fail] = useState(false);
   const [items, set] = useState<string[]>([]);
   const [index, highlight] = useState(-1);
   const query = normalize(value.trim());
   useEffect(() => {
+    fail(false);
     set([]);
     highlight(-1);
     if (!active || query.length < 2) return;
@@ -30,7 +32,7 @@ export function Place({
         });
         if (!controller.signal.aborted) set(results);
       } catch {
-        /* El texto libre sigue disponible sin índice o sin conexión. */
+        if (!controller.signal.aborted) fail(true);
       }
     }, 160);
     return () => {
@@ -38,6 +40,12 @@ export function Place({
       controller.abort();
     };
   }, [query, active]);
+  useEffect(() => {
+    if (items.length || unavailable)
+      document
+        .getElementById(id + "-list")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [items, unavailable, id]);
   function choose(item: string) {
     change(item);
     open(false);
@@ -87,6 +95,11 @@ export function Place({
           }
         }}
       />
+      {unavailable && (
+        <small id={id + "-list"} role="status">
+          Lugares no disponibles
+        </small>
+      )}
       {items.length > 0 && (
         <div
           className="places"

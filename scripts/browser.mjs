@@ -27,7 +27,13 @@ if (!process.env.RAICES_GEO_DIR)
     geo,
     new Map(),
     new Map([["ES.51.MA", "Provincia de Málaga"]]),
-    [[place(1, "MX"), place(2, "ES")].join("\n")],
+    [
+      [
+        place(1, "MX"),
+        place(2, "ES"),
+        place(3, "ES").replace("Guaro", "Málaga"),
+      ].join("\n"),
+    ],
   );
 // Cada lote estrena servidor para probar también los límites de acceso reales.
 const filters = process.argv.slice(2);
