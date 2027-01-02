@@ -102,3 +102,22 @@ test("Seis generaciones ordenadas por la posición de cada hijo", () => {
     }
   }
 });
+
+import { foldedLayout, bounds } from "../src/layout";
+test("Plegar la rama materna oculta tíos, parejas y primos y recupera su espacio", () => {
+  const t = complex();
+  t.links = t.links.filter((l) => l.a !== "prima");
+  t.people.push({ ...t.people[0], id: "tia" });
+  t.links.push({ type: "pair", kind: "Matrimonio", a: "tio", b: "tia" });
+  const g = layout(t),
+    hidden = hiddenNodes(g.rel, [["mama", "Ascendientes"]]);
+  for (const id of ["abuela", "gen9", "tio", "tia", "prima"])
+    expect(hidden.has(id)).toBe(true);
+  for (const id of ["mama", "papa", "yo", "hermano"])
+    expect(hidden.has(id)).toBe(false);
+  const next = foldedLayout(t, hidden);
+  expect(bounds(next.nodes).height).toBeLessThan(bounds(g.nodes).height);
+  expect(next.wires.every((w) => w.ids.every((id) => next.byId.has(id)))).toBe(
+    true,
+  );
+});

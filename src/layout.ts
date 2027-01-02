@@ -42,37 +42,34 @@ export function neighbors(t: Tree) {
 }
 export type Fold = [string, Direction, string[]?];
 export function hiddenNodes(rel: ReturnType<typeof neighbors>, folds: Fold[]) {
+  // Solo los vínculos dibujados mantienen conectada una rama.
+  function reachable(start: string, blocked: Set<string>) {
+    const seen = new Set([start]);
+    for (const id of seen) {
+      const r = rel.get(id)!;
+      for (const links of [r.Ascendientes, r.Descendientes, r.Parejas])
+        for (const k of links) if (!blocked.has(k)) seen.add(k);
+    }
+    return seen;
+  }
   const hidden = new Set<string>();
   for (const [id, dir, targets] of folds) {
-    const origin = rel.get(id);
-    if (!origin) continue;
-    const list = targets
-        ? targets.filter((k) => origin[dir].has(k))
-        : [...origin[dir]],
-      seen = new Set([id, ...list]);
-    const follow: Direction[] =
-      dir === "Ascendientes"
-        ? ["Ascendientes"]
-        : dir === "Parejas"
-          ? ["Ascendientes"]
-          : ["Descendientes", "Parejas"];
-    for (let i = 0; i < list.length; i++) {
-      const current = list[i];
-      hidden.add(current);
-      for (const d of follow)
-        for (const k of rel.get(current)![d])
-          if (
-            !seen.has(k) &&
-            !origin.Ascendientes.has(k) &&
-            !origin.Parejas.has(k) &&
-            !origin.Hermanos.has(k)
-          ) {
-            list.push(k);
-            seen.add(k);
-          }
-    }
+    const r = rel.get(id);
+    if (!r || hidden.has(id)) continue;
+    const before = reachable(id, hidden);
+    for (const k of targets ?? r[dir]) if (r[dir].has(k)) hidden.add(k);
+    if (dir === "Ascendientes") for (const k of r.Hermanos) hidden.add(k);
+    const after = reachable(id, hidden);
+    for (const k of before) if (!after.has(k)) hidden.add(k);
   }
   return hidden;
+}
+export function foldedLayout(t: Tree, hidden: Set<string>) {
+  return layout({
+    ...t,
+    people: t.people.filter((p) => !hidden.has(p.id)),
+    links: t.links.filter((l) => !hidden.has(l.a) && !hidden.has(l.b)),
+  });
 }
 export function layout(t: Tree) {
   // La geometría no depende del orden de inserción ni del sentido de las parejas.

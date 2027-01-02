@@ -24,6 +24,7 @@ import {
   bounds,
   layout,
   hiddenNodes,
+  foldedLayout,
   W,
   dx,
   type Fold,
@@ -51,7 +52,7 @@ export function Chart({
 }) {
   const ref = useRef<HTMLDivElement>(null),
     stage = useRef<HTMLDivElement>(null);
-  const graph = useMemo(() => layout(t), [t]);
+  const original = useMemo(() => layout(t), [t]);
   const biological = useMemo(() => {
     const ids = new Map(t.people.map((p) => [p.id, [] as string[]]));
     for (const l of t.links)
@@ -61,11 +62,28 @@ export function Chart({
   }, [t]);
   const [folds, fold] = useState<Fold[]>([]);
   useLayoutEffect(() => fold([]), [t]);
-  const hidden = useMemo(() => hiddenNodes(graph.rel, folds), [graph, folds]);
-  const shown = useMemo(
-    () => graph.nodes.filter((n) => !hidden.has(n.p.id)),
-    [hidden, graph],
+  const hidden = useMemo(
+    () => hiddenNodes(original.rel, folds),
+    [original, folds],
   );
+  const graph = useMemo(
+    () => (hidden.size ? foldedLayout(t, hidden) : original),
+    [t, hidden, original],
+  );
+  const shown = graph.nodes;
+  const anchor = useRef<{ id: string; x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    anchor.current = null;
+    if (!a || !ref.current || !behavior.current) return;
+    const n = graph.byId.get(a.id);
+    if (n)
+      select(ref.current).call(
+        behavior.current.translateBy,
+        a.x - n.x,
+        a.y - n.y,
+      );
+  }, [graph]);
   const box = useMemo(() => bounds(graph.nodes), [graph]);
   const current =
     graph.byId.get(focus.id) || graph.byId.get(t.me) || graph.nodes[0];
@@ -79,7 +97,6 @@ export function Chart({
   const wireGroups = useMemo(() => {
     const groups = new Map<string, typeof graph.wires>();
     for (const wire of graph.wires) {
-      if (wire.ids.some((id) => hidden.has(id))) continue;
       const key = wire.pair
         ? "pair-" + wire.ids.join(":")
         : wire.ids.slice(0, -1).join(":");
@@ -91,7 +108,7 @@ export function Chart({
     const active = (list: typeof graph.wires) =>
       Number(list.at(-1)!.ids.includes(trace));
     return [...groups].sort((a, b) => active(a[1]) - active(b[1]));
-  }, [graph, trace, hidden]);
+  }, [graph, trace]);
   const anim = useRef(0);
   function frame(id = "", initial = false) {
     const el = ref.current,
@@ -187,12 +204,20 @@ export function Chart({
       select(el).on(".zoom", null);
     };
   }, []);
-  useEffect(() => {
-    if (focus.id && graph.byId.has(focus.id)) {
-      if (hidden.has(focus.id)) fold([]);
+  const pending = useRef(false);
+  useLayoutEffect(() => {
+    if (!focus.id) return;
+    if (hidden.has(focus.id)) {
+      pending.current = true;
+      fold([]);
+    } else if (graph.byId.has(focus.id)) frame(focus.id);
+  }, [focus]);
+  useLayoutEffect(() => {
+    if (pending.current && graph.byId.has(focus.id)) {
+      pending.current = false;
       frame(focus.id);
     }
-  }, [focus]);
+  }, [graph]);
   useEffect(() => {
     const resize = () => {
       const el = ref.current;
@@ -204,41 +229,6 @@ export function Chart({
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   });
-  const partial = useMemo(() => {
-    if (!hidden.size) return [];
-    return graph.wires.flatMap((w) => {
-      const child = graph.byId.get(w.ids.at(-1)!)!;
-      if (
-        w.pair ||
-        hidden.has(child.p.id) ||
-        !w.ids.some((id) => hidden.has(id))
-      )
-        return [];
-      return w.ids
-        .slice(0, -1)
-        .filter((id) => !hidden.has(id))
-        .map((id) => {
-          const a = graph.byId.get(id)!;
-          const y = a.y + a.height + 65;
-          return {
-            key: id + ":" + child.p.id,
-            ids: [id, child.p.id],
-            d:
-              "M" +
-              (a.x + W / 2) +
-              " " +
-              (a.y + a.height) +
-              "V" +
-              y +
-              "H" +
-              (child.x + W / 2) +
-              "V" +
-              child.y,
-            adopted: w.adopted,
-          };
-        });
-    });
-  }, [graph, hidden]);
   const visible = shown.filter(
     (n) =>
       view.k < 0.18 ||
@@ -265,6 +255,7 @@ export function Chart({
         (owner === id || d === "Descendientes") &&
         ids?.join(":") === targets.join(":"),
     );
+    if (!closed && targets.every((k) => hidden.has(k))) return null;
     const title =
       (closed ? "Mostrar " : "Ocultar ") + d.toLowerCase() + " de " + name;
     return (
@@ -275,13 +266,17 @@ export function Chart({
         aria-label={title}
         aria-expanded={!closed}
         className={"toggle " + cls + (closed ? " closed" : "")}
-        onClick={() =>
+        onClick={() => {
+          cancelAnimationFrame(anim.current);
+          const n = graph.byId.get(id)!;
+          anchor.current = { id, x: n.x, y: n.y };
+          mark("");
           fold(
             closed
               ? folds.filter((f) => f !== closed)
               : [...folds, [id, d, targets]],
-          )
-        }
+          );
+        }}
       >
         <Icon />
       </button>
@@ -309,14 +304,6 @@ export function Chart({
             fill="none"
             style={{ strokeWidth: Math.max(2, 0.9 / view.k) }}
           >
-            {partial.map((w) => (
-              <path
-                key={w.key}
-                className={w.ids.includes(trace) ? "lit" : ""}
-                d={w.d}
-                strokeDasharray={w.adopted ? "7 5" : undefined}
-              />
-            ))}
             {wireGroups.map(([key, list]) => (
               <g key={key}>
                 {view.k >= 0.18 && (
@@ -346,19 +333,19 @@ export function Chart({
             ))}
           </svg>
           {view.k >= 0.18 &&
-            Array.from(graph.families, ([key, kids]) => {
+            Array.from(original.families, ([key, kids]) => {
               const ids = key.split(":");
               const parents = ids
                 .map((id) => graph.byId.get(id)!)
-                .filter((n) => !hidden.has(n.p.id))
+                .filter(Boolean)
                 .sort((a, b) => a.x - b.x);
               if (!parents.length) return null;
               const anchor = parents[0];
               const targets = kids.map((k) => k.p.id);
-              const [left, top] =
-                parents.length === ids.length
-                  ? graph.junctions.get(key)!
-                  : [anchor.x + W / 2, anchor.y + anchor.height + 32];
+              const [left, top] = graph.junctions.get(key) ?? [
+                anchor.x + W / 2,
+                anchor.y + anchor.height + 32,
+              ];
               if (
                 left * view.k + view.x < -40 ||
                 left * view.k + view.x > view.w + 40 ||
@@ -396,11 +383,12 @@ export function Chart({
               .filter(Boolean)
               .join(" – ");
             const label = labels.get(p.id);
-            const r = graph.rel.get(p.id)!;
+            const r = original.rel.get(p.id)!;
             const missing = missingParents(
-              biological.get(p.id)!.map((id) => graph.byId.get(id)!.p),
+              biological.get(p.id)!.map((id) => original.byId.get(id)!.p),
             );
-            const toLeft = (id: string) => graph.byId.get(id)!.x < x;
+            const toLeft = (id: string) =>
+              original.byId.get(id)!.x < original.byId.get(p.id)!.x;
             const freeLeft = r.Parejas.size
               ? ![...r.Parejas].some(toLeft)
               : p.sex !== "F";
