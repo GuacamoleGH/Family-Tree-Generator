@@ -1,8 +1,52 @@
-import { type Tree, type Person, full } from "./model";
-export const W = 280,
-  H = 112,
-  dx = W + 76,
-  dy = H + 112;
+import { type Tree, type Person, full, parseDate } from "./model";
+export const W = 144,
+  H = 172,
+  dx = W + 10,
+  dy = H + 76;
+const branchGap = 34 / dx;
+export function lifeYears(p: Person) {
+  const birth = parseDate(p.birth)?.year,
+    death = parseDate(p.death)?.year;
+  if (p.status !== "dead") return String(birth ?? "");
+  const status = p.sex === "F" ? "Fallecida" : "Fallecido";
+  if (!birth) return death ? status + " en " + death : status;
+  return birth + "–" + (death ?? status);
+}
+const measure =
+  typeof document === "undefined"
+    ? null
+    : document.createElement("canvas").getContext("2d");
+export function wrap(text: string, size = 14) {
+  if (measure) measure.font = "650 " + size + 'px "Inter Variable", sans-serif';
+  const fits = (s: string) =>
+    (measure ? measure.measureText(s).width : s.length * size * 0.61) <= W - 24;
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.trim().split(/\s+/)) {
+    const next = line ? line + " " + word : word;
+    if (fits(next)) {
+      line = next;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = "";
+    for (const c of word) {
+      if (line && !fits(line + c)) {
+        lines.push(line);
+        line = "";
+      }
+      line += c;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+export function nameLines(p: Person) {
+  return [
+    ...wrap(p.name),
+    ...wrap([p.first, p.second].filter(Boolean).join(" ")),
+  ];
+}
 export type NodePos = { p: Person; x: number; y: number; height: number };
 export type Wire = {
   path: string;
@@ -181,7 +225,7 @@ export function layout(t: Tree) {
     const runs: { start: number; sum: number; n: number }[] = [];
     for (const [i, g] of row.entries()) {
       const run = { start: i, sum: desired.get(g)! - offset, n: 1 };
-      offset += g.members.length;
+      offset += g.members.length + branchGap;
       while (runs.length) {
         const prev = runs.at(-1)!;
         if (prev.sum / prev.n <= run.sum / run.n) break;
@@ -196,7 +240,7 @@ export function layout(t: Tree) {
     for (const run of runs)
       for (let j = run.start; j < run.start + run.n; j++) {
         row[j].left = offset + run.sum / run.n;
-        offset += row[j].members.length;
+        offset += row[j].members.length + branchGap;
       }
   }
   for (const row of rows) if (row) align(row, "Ascendientes");
@@ -205,46 +249,18 @@ export function layout(t: Tree) {
       if (rows[i]) align(rows[i], "Descendientes");
     for (const row of rows) if (row) align(row, "Ascendientes");
   }
-  // En la pasada final la pareja puede abrirse para quedar exactamente
-  // bajo sus respectivas familias. Los hermanos mantienen el orden de bloque.
-  const columns = new Map<string, number>();
-  for (const row of rows) {
-    if (!row) continue;
-    const ids = row.flatMap((g) => g.members);
-    const runs: { sum: number; n: number }[] = [];
-    for (const [i, id] of ids.entries()) {
-      const parents = [...rel.get(id)!.Ascendientes];
-      const target = parents.length
-        ? average(parents.map((parent) => columns.get(parent)!))
-        : pos(id);
-      const run = { sum: target - i, n: 1 };
-      while (
-        runs.length &&
-        runs.at(-1)!.sum / runs.at(-1)!.n > run.sum / run.n
-      ) {
-        const prev = runs.pop()!;
-        run.sum += prev.sum;
-        run.n += prev.n;
-      }
-      runs.push(run);
-    }
-    let i = 0;
-    for (const run of runs)
-      for (let j = 0; j < run.n; j++) {
-        columns.set(ids[i], i + run.sum / run.n);
-        i++;
-      }
-  }
+  // Las parejas se desplazan como bloque incluso si ambas tienen antepasados.
+  for (let i = rows.length - 2; i >= 0; i--)
+    if (rows[i]) align(rows[i], "Descendientes");
   const nodes: NodePos[] = [],
     byId = new Map<string, NodePos>();
 
-  // Reserva la altura de cada generación antes de plegar ramas.
+  // Una misma altura para todas las fichas visibles de la generación.
   const heights: number[] = [],
     tops: number[] = [];
   for (const g of order) {
     for (const id of g.members) {
-      const length = full(people.get(id)!).length;
-      const lines = Math.max(0, Math.ceil((length - 43) / 12));
+      const lines = Math.max(0, nameLines(people.get(id)!).length - 2);
       heights[g.rank] = Math.max(heights[g.rank] || H, H + lines * 18);
     }
   }
@@ -257,7 +273,7 @@ export function layout(t: Tree) {
     g.members.forEach((id) => {
       const n = {
         p: people.get(id)!,
-        x: columns.get(id)! * dx,
+        x: pos(id) * dx,
         y: tops[g.rank],
         height: heights[g.rank],
       };
@@ -299,11 +315,11 @@ export function layout(t: Tree) {
       const list = ports.get(n.p.id)!;
       return (
         x(n) +
-        Math.min(32, 150 / list.length) *
+        Math.min(40, 116 / list.length) *
           (list.indexOf(key) - (list.length - 1) / 2)
       );
     });
-    const mid = xs.reduce((a, b) => a + b) / xs.length;
+    const mid = parents.length === 2 ? average(parents.map(x)) : average(xs);
     const lo = Math.min(...xs, ...children.map(x)),
       hi = Math.max(...xs, ...children.map(x));
     if (!lanes.has(row)) lanes.set(row, []);
@@ -312,8 +328,8 @@ export function layout(t: Tree) {
     while (used.some(([a, b, i]) => i === lane && b >= lo && a <= hi)) lane++;
     used.push([lo, hi, lane]);
     const bottom = row + parents.find((p) => p.y === row)!.height;
-    const top = bottom + 32 + (28 * lane) / (lane + 2),
-      lower = bottom + 70 + (19 * lane) / (lane + 2);
+    const top = bottom + 18 + (12 * lane) / (lane + 2),
+      lower = bottom + 38 + (12 * lane) / (lane + 2);
     junctions.set(key, [mid, top]);
     const line = parents
       .map((p, i) =>

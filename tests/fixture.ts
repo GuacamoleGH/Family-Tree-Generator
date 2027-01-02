@@ -45,3 +45,53 @@ export function complex(count = 30) {
   }
   return t;
 }
+
+export function portrait() {
+  const t = empty();
+  const add = (id: number, name = "Persona " + id) => {
+    t.people.push({
+      ...fresh(),
+      id: String(id),
+      name,
+      sex: id % 2 ? "F" : "M",
+    });
+  };
+  const parent = (a: number, b: number) =>
+    t.links.push({
+      type: "parent",
+      kind: "Biológica",
+      a: String(a),
+      b: String(b),
+    });
+  const pair = (a: number, b: number) =>
+    t.links.push({
+      type: "pair",
+      kind: "Matrimonio",
+      a: String(a),
+      b: String(b),
+    });
+  t.me = "1";
+  for (let i = 1; i <= 15; i++) {
+    add(i);
+    if (i > 1) parent(i, i >> 1);
+    if (i > 1 && i % 2) pair(i - 1, i);
+  }
+  for (const i of [16, 19, 22]) {
+    add(i);
+    add(i + 1);
+    add(i + 2);
+    pair(i, i + 1);
+    const start = i === 16 ? 4 : 6;
+    parent(start, i);
+    parent(start + 1, i);
+    parent(i, i + 2);
+    parent(i + 1, i + 2);
+  }
+  Object.assign(t.people[0], {
+    name: "Aurora del Carmen Alejandra",
+    first: "Villanueva de la Sierra",
+    second: "Montenegro".repeat(4),
+  });
+  Object.assign(t.people[8], { birth: "1914", status: "dead" });
+  return t;
+}

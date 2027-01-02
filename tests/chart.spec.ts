@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { type Tree, empty, fresh } from "../src/model";
-import { complex } from "./fixture";
+import { complex, portrait } from "./fixture";
 function demo() {
   const t = empty();
   const names = [
@@ -98,16 +98,10 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
     exact: true,
   });
   await mother.hover();
-  const arrow = page.getByLabel("Ocultar parejas de Claudia Ruiz");
-  await expect(arrow).toHaveCSS("opacity", "1");
-  expect((await arrow.boundingBox())!.x).toBeLessThan(
-    (await mother.boundingBox())!.x,
-  );
-  await expect(page.getByLabel("Añadir madre a Claudia Ruiz")).toHaveCount(0);
-  await expect(page.getByLabel("Añadir padre a Claudia Ruiz")).toHaveCount(0);
-  await arrow.click();
-  await page.mouse.move(1, 1);
-  await page.getByLabel("Mostrar parejas de Claudia Ruiz").click();
+  await page.getByLabel("Añadir familiar a Claudia Ruiz").click();
+  await expect(page.locator(".addMenu button")).toHaveCount(3);
+  await expect(page.locator(".addMenu")).not.toContainText(/madre|padre/);
+  await page.keyboard.press("Escape");
   await page
     .getByLabel("Ocultar descendientes de Javier López y Claudia Ruiz")
     .click();
@@ -232,6 +226,53 @@ test("Navegación real con mil fichas", async ({ page }) => {
   await page.locator(".results button").first().click();
   await expect(page.locator(".chosen strong")).toHaveText("p980");
   await page.getByLabel("Ajustar a pantalla").click();
-  await expect(page.locator(".card")).toHaveCount(1000);
+  await expect(page.locator(".zoomBar small")).toHaveText("65%");
+  await expect(page.locator(".card").first()).toBeVisible();
   await expect(page.locator(".zoomBar small")).not.toHaveText("0%");
+});
+
+test("Ocho bisabuelos, nombres largos y ramas maternas plegadas en ambos temas", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await seed(page, portrait());
+  await page.getByLabel("Ajustar a pantalla").click();
+  await page.waitForTimeout(330);
+  await expect(page.locator(".card")).toHaveCount(24);
+  await expect(
+    page.locator(".card").filter({ hasText: "1914–Fallecida" }),
+  ).toHaveCount(1);
+  await page.screenshot({ path: ".tmp/portrait.png" });
+  const fold = page.getByLabel("Ocultar ascendientes de Persona 3", {
+    exact: true,
+  });
+  await fold.click();
+  await expect(page.locator(".card")).toHaveCount(12);
+  await page
+    .getByLabel("Mostrar ascendientes de Persona 3", { exact: true })
+    .click();
+  for (const width of [1920, 1440, 768, 390, 360]) {
+    await page.setViewportSize({ width, height: width > 900 ? 1080 : 800 });
+    await page.getByLabel("Volver a mí").click();
+    await page.waitForTimeout(300);
+    for (const mode of ["dark", "light"]) {
+      if ((await page.locator("html").getAttribute("data-theme")) !== mode)
+        await page.getByLabel("Cambiar tema").click();
+      await expect(page.locator(".mine .card")).toBeInViewport({ ratio: 0.99 });
+      expect(
+        await page
+          .locator(".card")
+          .evaluateAll((cards) =>
+            cards.every(
+              (c) =>
+                c.scrollHeight <= c.clientHeight + 1 &&
+                c.scrollWidth <= c.clientWidth + 1,
+            ),
+          ),
+      ).toBe(true);
+      await page.screenshot({
+        path: ".tmp/portrait-" + width + "-" + mode + ".png",
+      });
+    }
+  }
 });

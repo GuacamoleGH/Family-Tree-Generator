@@ -96,7 +96,12 @@ test("Seis generaciones ordenadas por la posición de cada hijo", () => {
     const x = (i: number) => g.byId.get(String(i))!.x;
     for (let i = 1; i <= 31; i++) {
       expect(x(i * 2)).toBeLessThan(x(i * 2 + 1));
-      expect((x(i * 2) + x(i * 2 + 1)) / 2).toBeCloseTo(x(i), 2);
+      expect(x(i * 2 + 1) - x(i * 2) - W).toBeCloseTo(10);
+      if (i === 1) expect((x(2) + x(3)) / 2).toBeCloseTo(x(1), 2);
+      const junction = g.junctions.get(
+        [String(i * 2), String(i * 2 + 1)].sort().join(":"),
+      )!;
+      expect(junction[0]).toBeCloseTo((x(i * 2) + x(i * 2 + 1) + W) / 2);
       if (!Number.isInteger(Math.log2(i + 1)))
         expect(x(i * 2 + 1)).toBeLessThan(x(i * 2 + 2));
     }

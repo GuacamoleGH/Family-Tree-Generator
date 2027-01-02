@@ -1,6 +1,6 @@
 import { type Tree, active } from "./model";
 import { exportGed } from "./gedcom";
-import { layout, bounds, W } from "./layout";
+import { layout, bounds, W, lifeYears, nameLines, wrap } from "./layout";
 import { kinship } from "./kinship";
 import { picture } from "./Photo";
 export const formats = [
@@ -94,21 +94,23 @@ async function printTree(t: Tree, pdf: boolean) {
     c.fill();
     c.stroke();
     c.fillStyle = "#11202e";
-    c.font = "bold 16px sans-serif";
-    const surnames = [p.first, p.second].filter(Boolean).join(" ");
-    c.fillText(p.name, x + 12, y + 30, W - 24);
-    c.fillText(surnames, x + 12, y + 53, W - 24);
-    c.font = "16px sans-serif";
+    c.save();
+    c.textAlign = "center";
+    c.font = '650 14px "Inter Variable", sans-serif';
+    let line = y + 30;
+    for (const text of nameLines(p)) {
+      c.fillText(text, x + W / 2, line, W - 16);
+      line += 18;
+    }
+    c.font = '13px "Inter Variable", sans-serif';
     c.fillStyle = "#047857";
-    c.fillText(labels.get(p.id) || "", x + 12, y + 77, W - 24);
+    for (const text of wrap(labels.get(p.id) || "", 13)) {
+      c.fillText(text, x + W / 2, line + 8, W - 16);
+      line += 16;
+    }
     c.fillStyle = "#546373";
-    c.font = "15px sans-serif";
-    c.fillText(
-      [p.birth, p.death].filter(Boolean).join(" – "),
-      x + 12,
-      y + 99,
-      W - 24,
-    );
+    c.fillText(lifeYears(p), x + W / 2, y + height - 18, W - 12);
+    c.restore();
   }
   if (pdf) {
     const { jsPDF } = await import("jspdf");

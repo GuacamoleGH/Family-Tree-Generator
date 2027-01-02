@@ -12,16 +12,11 @@ import {
   ChevronDown,
   Expand,
 } from "lucide-react";
-import {
-  type Tree,
-  type Action,
-  missingParents,
-  full,
-  parseDate,
-} from "./model";
+import { type Tree, type Action, missingParents, full } from "./model";
 import { Avatar } from "./Photo";
 import {
   bounds,
+  lifeYears,
   layout,
   hiddenNodes,
   foldedLayout,
@@ -60,6 +55,47 @@ export function Chart({
         ids.get(l.b)!.push(l.a);
     return ids;
   }, [t]);
+  const [menu, openMenu] = useState<{
+    id: string;
+    left: number;
+    top: number;
+    actions: Action[];
+  } | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => {
+      if (!(e.target as Element).closest(".quick,.addMenu")) openMenu(null);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") openMenu(null);
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [menu]);
+  // Un único origen para los controles laterales de cada grupo de hermanos.
+  const siblingBranches = useMemo(() => {
+    const order = new Set<string>(t.me ? [t.me] : []);
+    for (const id of order)
+      for (const parent of original.rel.get(id)!.Ascendientes)
+        order.add(parent);
+    for (const p of t.people) order.add(p.id);
+    const claimed = new Set<string>(),
+      branches = new Map<string, Set<string>>();
+    for (const id of order)
+      for (const parent of original.rel.get(id)!.Ascendientes) {
+        if (claimed.has(parent)) continue;
+        claimed.add(parent);
+        const subset = branches.get(id) ?? new Set<string>();
+        for (const kid of original.rel.get(parent)!.Descendientes)
+          if (kid !== id) subset.add(kid);
+        branches.set(id, subset);
+      }
+    return branches;
+  }, [original, t]);
   const [folds, fold] = useState<Fold[]>([]);
   useLayoutEffect(() => fold([]), [t]);
   const hidden = useMemo(
@@ -128,7 +164,7 @@ export function Chart({
           (el.clientWidth - inset - 52) / W,
         )
       : Math.max(
-          0.001,
+          0.65,
           Math.min(
             1.08,
             (el.clientWidth - 78) / b.width,
@@ -138,6 +174,16 @@ export function Chart({
 
     let x = (el.clientWidth - inset) / 2 - (b.left + b.width / 2) * k,
       y = el.clientHeight / 2 - (b.top + b.height / 2) * k;
+    if (
+      !target &&
+      (b.width * k > el.clientWidth || b.height * k > el.clientHeight)
+    ) {
+      const n = graph.byId.get(highlighted) || current;
+      if (b.width * k > el.clientWidth)
+        x = el.clientWidth / 2 - (n.x + W / 2) * k;
+      if (b.height * k > el.clientHeight)
+        y = el.clientHeight / 2 - (n.y + n.height / 2) * k;
+    }
     // Al abrir junto a un extremo, deja sitio para la generación contigua.
     if (initial && target) {
       const roomX = Math.max(0, (el.clientWidth - W * k) / 2 - 42);
@@ -176,10 +222,13 @@ export function Chart({
     const el = ref.current!;
     let raf = 0;
     const ctrl = zoom<HTMLDivElement, unknown>()
-      .scaleExtent([0.001, 2.4])
+      .scaleExtent([0.45, 2.4])
       .clickDistance(5)
       .on("zoom", (e) => {
-        if (e.sourceEvent) cancelAnimationFrame(anim.current);
+        if (e.sourceEvent) {
+          cancelAnimationFrame(anim.current);
+          openMenu(null);
+        }
         const { x, y, k } = e.transform;
         stage.current!.style.transform =
           "translate(" + x + "px," + y + "px) scale(" + k + ")";
@@ -231,11 +280,10 @@ export function Chart({
   });
   const visible = shown.filter(
     (n) =>
-      view.k < 0.18 ||
-      ((n.x + W) * view.k + view.x > -280 &&
-        n.x * view.k + view.x < view.w + 280 &&
-        (n.y + n.height) * view.k + view.y > -200 &&
-        n.y * view.k + view.y < view.h + 200),
+      (n.x + W) * view.k + view.x > -280 &&
+      n.x * view.k + view.x < view.w + 280 &&
+      (n.y + n.height) * view.k + view.y > -200 &&
+      n.y * view.k + view.y < view.h + 200,
   );
 
   function toggle(
@@ -296,7 +344,7 @@ export function Chart({
           if (!(e.target as Element).closest("button")) clear();
         }}
       >
-        <div className={view.k < 0.18 ? "stage overview" : "stage"} ref={stage}>
+        <div className="stage" ref={stage}>
           <svg
             className="wires"
             width="1"
@@ -306,12 +354,7 @@ export function Chart({
           >
             {wireGroups.map(([key, list]) => (
               <g key={key}>
-                {view.k >= 0.18 && (
-                  <path
-                    className="under"
-                    d={list.map((w) => w.path).join("")}
-                  />
-                )}
+                <path className="under" d={list.map((w) => w.path).join("")} />
                 {list.map((w) => (
                   <g
                     key={w.ids.join(":")}
@@ -324,7 +367,7 @@ export function Chart({
                     <path
                       d={w.path}
                       strokeDasharray={
-                        w.adopted || w.former ? "7 5" : undefined
+                        w.former ? "3 3" : w.adopted ? "7 5" : undefined
                       }
                     />
                   </g>
@@ -332,56 +375,42 @@ export function Chart({
               </g>
             ))}
           </svg>
-          {view.k >= 0.18 &&
-            Array.from(original.families, ([key, kids]) => {
-              const ids = key.split(":");
-              const parents = ids
-                .map((id) => graph.byId.get(id)!)
-                .filter(Boolean)
-                .sort((a, b) => a.x - b.x);
-              if (!parents.length) return null;
-              const anchor = parents[0];
-              const targets = kids.map((k) => k.p.id);
-              const [left, top] = graph.junctions.get(key) ?? [
-                anchor.x + W / 2,
-                anchor.y + anchor.height + 32,
-              ];
-              if (
-                left * view.k + view.x < -40 ||
-                left * view.k + view.x > view.w + 40 ||
-                top * view.k + view.y < -40 ||
-                top * view.k + view.y > view.h + 40
-              )
-                return null;
-              return toggle(
-                anchor.p.id,
-                "Descendientes",
-                targets,
-                "children",
-                ChevronDown,
-                { left, top },
-                parents.map((n) => full(n.p)).join(" y "),
-                key,
-              );
-            })}
+          {Array.from(original.families, ([key, kids]) => {
+            const ids = key.split(":");
+            const parents = ids
+              .map((id) => graph.byId.get(id)!)
+              .filter(Boolean)
+              .sort((a, b) => a.x - b.x);
+            if (!parents.length) return null;
+            const anchor = parents[0];
+            const targets = kids.map((k) => k.p.id);
+            const [left, top] = graph.junctions.get(key) ?? [
+              parents.reduce((sum, n) => sum + n.x + W / 2, 0) / parents.length,
+              anchor.y + anchor.height + 18,
+            ];
+            if (
+              left * view.k + view.x < -40 ||
+              left * view.k + view.x > view.w + 40 ||
+              top * view.k + view.y < -40 ||
+              top * view.k + view.y > view.h + 40
+            )
+              return null;
+            return toggle(
+              anchor.p.id,
+              "Descendientes",
+              targets,
+              "children",
+              ChevronDown,
+              { left, top },
+              parents.map((n) => full(n.p)).join(" y "),
+              key,
+            );
+          })}
           {visible.map(({ p, x, y, height }) => {
             const mine = p.id === t.me,
               active = p.id === highlighted;
             const name = full(p);
-            const birth = parseDate(p.birth)?.year;
-            const death = parseDate(p.death)?.year;
-            const status = [
-              birth,
-              p.status === "dead"
-                ? death && birth
-                  ? death
-                  : death
-                    ? "† " + death
-                    : "†"
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" – ");
+            const status = lifeYears(p);
             const label = labels.get(p.id);
             const r = original.rel.get(p.id)!;
             const missing = missingParents(
@@ -389,23 +418,7 @@ export function Chart({
             );
             const toLeft = (id: string) =>
               original.byId.get(id)!.x < original.byId.get(p.id)!.x;
-            const freeLeft = r.Parejas.size
-              ? ![...r.Parejas].some(toLeft)
-              : p.sex !== "F";
-            const quick = (a: Action, cls: string) => {
-              const title = "Añadir " + a.toLowerCase() + " a " + name;
-              return (
-                <button
-                  key={a}
-                  className={"toggle quick " + cls}
-                  aria-label={title}
-                  title={title}
-                  onClick={() => add(p.id, a)}
-                >
-                  <Plus />
-                </button>
-              );
-            };
+            const surname = [p.first, p.second].filter(Boolean).join(" ");
             return (
               <div
                 key={p.id}
@@ -420,10 +433,10 @@ export function Chart({
               >
                 <button
                   className={"card " + p.sex}
-                  title={name}
                   aria-label={name}
                   aria-current={active ? "true" : undefined}
                   onClick={(e) => {
+                    openMenu(null);
                     if (
                       (e.nativeEvent as PointerEvent).pointerType === "touch" &&
                       !active
@@ -432,71 +445,98 @@ export function Chart({
                     else show(p.id);
                   }}
                 >
-                  {view.k >= 0.18 && (
-                    <>
-                      <Avatar p={p} />
-                      <div>
-                        <strong
-                          className={name.length > 42 ? "long" : undefined}
-                        >
-                          {name}
-                        </strong>
-                        {label && (
-                          <span className="kin" title={label}>
-                            {/* La ficha conserva la ruta de parentesco completa. */}
-                            {
-                              label.split(
-                                / \((?:progenitor|descendiente|expareja|pareja) de /,
-                                1,
-                              )[0]
-                            }
-                          </span>
-                        )}
-                        {status && <small>{status}</small>}
-                      </div>
-                    </>
-                  )}
-                </button>
-                {view.k >= 0.18 && (
-                  <>
-                    {toggle(
-                      p.id,
-                      "Ascendientes",
-                      [...r.Ascendientes],
-                      "up",
-                      ChevronUp,
+                  <Avatar p={p} />
+                  <strong>
+                    {p.name}
+                    {surname && (
+                      <>
+                        {" "}
+                        <span>{surname}</span>
+                      </>
                     )}
-                    {missing.map((a) => quick(a, "up " + a))}
-                    {[true, false].map((left) => {
-                      const side = left ? "left" : "right",
-                        Icon = left ? ChevronLeft : ChevronRight;
-                      const partners = [...r.Parejas].filter(
-                        (id) => toLeft(id) === left,
-                      );
-                      const siblings = [...r.Hermanos].filter(
-                        (id) => toLeft(id) === left,
-                      );
-                      const plus = left === freeLeft;
-                      const controls = [
-                        partners.length &&
-                          toggle(p.id, "Parejas", partners, side, Icon),
-                        siblings.length &&
-                          toggle(p.id, "Hermanos", siblings, side, Icon),
-                        plus && quick("Hermano", side),
-                      ].filter(Boolean);
-                      return (
-                        <div key={side} className={"side " + side}>
-                          {controls}
-                        </div>
-                      );
-                    })}
-                  </>
+                  </strong>
+                  {label && <span className="kin">{label}</span>}
+                  {status && <small>{status}</small>}
+                </button>
+                <button
+                  className="quick"
+                  aria-label={"Añadir familiar a " + name}
+                  aria-expanded={menu?.id === p.id}
+                  onClick={(e) => {
+                    if (menu?.id === p.id) {
+                      openMenu(null);
+                      return;
+                    }
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const box = ref.current!.getBoundingClientRect();
+                    openMenu({
+                      id: p.id,
+                      left: Math.max(
+                        6,
+                        Math.min(box.width - 206, rect.right - box.left),
+                      ),
+                      top: Math.max(
+                        6,
+                        Math.min(box.height - 242, rect.bottom - box.top),
+                      ),
+                      actions: [...missing, "Hermano", "Pareja", "Hijo"],
+                    });
+                  }}
+                >
+                  <Plus />
+                </button>
+                {toggle(
+                  p.id,
+                  "Ascendientes",
+                  [...r.Ascendientes],
+                  "up",
+                  ChevronUp,
                 )}
+                {[true, false].map((left) => {
+                  const ids = [...(siblingBranches.get(p.id) ?? [])].filter(
+                    (id) => toLeft(id) === left,
+                  );
+                  const peers = [
+                    x,
+                    ...[...r.Parejas].flatMap((id) =>
+                      graph.byId.has(id) ? [graph.byId.get(id)!.x] : [],
+                    ),
+                  ];
+                  const offset = left
+                    ? Math.min(...peers) - x - 22
+                    : Math.max(...peers) - x + W + 22;
+                  return toggle(
+                    p.id,
+                    "Hermanos",
+                    ids,
+                    left ? "left" : "right",
+                    left ? ChevronLeft : ChevronRight,
+                    { left: offset },
+                  );
+                })}
               </div>
             );
           })}
         </div>
       </div>
+      {menu && (
+        <div
+          className="dropdown addMenu"
+          style={{ left: menu.left, top: menu.top }}
+        >
+          {menu.actions.map((action) => (
+            <button
+              key={action}
+              onClick={() => {
+                openMenu(null);
+                add(menu.id, action);
+              }}
+            >
+              Añadir {action.toLowerCase()}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="zoomBar">
         <button
           className="icon"
@@ -506,7 +546,7 @@ export function Chart({
         >
           <Minus />
         </button>
-        <small>{view.k < 0.01 ? "<1" : Math.round(view.k * 100)}%</small>
+        <small>{Math.round(view.k * 100)}%</small>
         <button
           className="icon"
           title="Acercar"

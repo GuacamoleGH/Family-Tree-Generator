@@ -40,7 +40,8 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
     .click();
   await page.locator(".viewport").tap({ position: { x: 3, y: 3 } });
   await page.locator(".mine .card").tap();
-  const quick = page.getByLabel("Añadir madre a Andrea Vega Soto");
+  await page.getByLabel("Añadir familiar a Andrea Vega Soto").tap();
+  const quick = btn("Añadir madre");
   await expect(quick).toHaveCSS("opacity", "1");
   await quick.tap();
   await expect(page.getByLabel("Primer apellido")).toHaveValue("Soto");
