@@ -432,7 +432,7 @@ export function Chart({
               key,
             );
           })}
-          {visible.map(({ p, x, y, height }) => {
+          {visible.map(({ p, x, y, height, members }) => {
             const mine = p.id === t.me,
               active = p.id === highlighted;
             const name = full(p);
@@ -522,22 +522,26 @@ export function Chart({
                   const ids = [...(siblingBranches.get(p.id) ?? [])].filter(
                     (id) => toLeft(id) === left,
                   );
-                  const peers = [
-                    x,
-                    ...[...r.Parejas].flatMap((id) =>
-                      graph.byId.has(id) ? [graph.byId.get(id)!.x] : [],
+                  if (!ids.length) return null;
+                  // Dos coprogenitores pueden tener hermanos en el mismo lado.
+                  const owners = members.filter((member) =>
+                    [...(siblingBranches.get(member) ?? [])].some(
+                      (id) => toLeft(id) === left,
                     ),
-                  ];
-                  const offset = left
-                    ? Math.min(...peers) - x - 22
-                    : Math.max(...peers) - x + W + 22;
+                  );
+                  const edge = left ? members[0] : members.at(-1)!;
+                  const offset =
+                    graph.byId.get(edge)!.x - x + (left ? -22 : W + 22);
+                  const top =
+                    height / 2 +
+                    42 * (owners.indexOf(p.id) - (owners.length - 1) / 2);
                   return toggle(
                     p.id,
                     "Hermanos",
                     ids,
                     left ? "left" : "right",
                     left ? ChevronLeft : ChevronRight,
-                    { left: offset },
+                    { left: offset, top },
                   );
                 })}
               </div>

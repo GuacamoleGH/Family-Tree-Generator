@@ -46,7 +46,10 @@ export function complex(count = 30) {
   return t;
 }
 
-export function portrait() {
+export function portrait({
+  greatUncles = false,
+  bothGrandparents = false,
+} = {}) {
   const t = empty();
   const add = (id: number, name = "Persona " + id) => {
     t.people.push({
@@ -87,11 +90,82 @@ export function portrait() {
     parent(i, i + 2);
     parent(i + 1, i + 2);
   }
+  if (greatUncles) {
+    // Hermana de la abuela paterna y hermano del abuelo materno.
+    const families = [
+      [25, 10],
+      [32, 12],
+    ];
+    if (bothGrandparents) families.push([39, 8], [46, 10]);
+    for (const [i, start] of families) {
+      for (let id = i; id < i + 7; id++) add(id);
+      parent(start, i);
+      parent(start + 1, i);
+      pair(i, i + 1);
+      pair(i + 2, i + 3);
+      for (const child of [i + 2, i + 4]) {
+        parent(i, child);
+        parent(i + 1, child);
+      }
+      for (const grandchild of [i + 5, i + 6]) {
+        parent(i + 2, grandchild);
+        parent(i + 3, grandchild);
+      }
+    }
+  }
   Object.assign(t.people[0], {
     name: "Aurora del Carmen Alejandra",
     first: "Villanueva de la Sierra",
     second: "Montenegro".repeat(4),
   });
   Object.assign(t.people[8], { birth: "1914", status: "dead" });
+  return t;
+}
+
+// Una tía abuela con hijos junto a varios hermanos del padre.
+export function secondUncles({
+  mother = true,
+  maternal = true,
+  me = "Yo",
+} = {}) {
+  const t = empty();
+  const add = (sex: Person["sex"], ...names: string[]) => {
+    for (const name of names)
+      t.people.push({ ...fresh(), id: name, name, sex });
+  };
+  const family = (a: string, b: string, ...children: string[]) => {
+    t.links.push({ type: "pair", kind: "Matrimonio", a, b });
+    for (const child of children)
+      for (const parent of [a, b])
+        t.links.push({
+          type: "parent",
+          kind: "Biológica",
+          a: parent,
+          b: child,
+        });
+  };
+  t.me = me;
+  add("M", "Bisabuelo F", "Bisabuelo B", "Francisco", "Salvador", "Salva");
+  add("M", "Óscar", "Rafael", "Padre", "Yo", "Leo", "Mikel", "Ángel");
+  add("F", "Bisabuela F", "Bisabuela B", "Micaela", "Isabel", "Ana", "Marisa");
+  add("F", "Maite", "Anabel", "Sara", "Akane", "Noemi");
+  family("Bisabuelo F", "Bisabuela F", "Francisco");
+  family("Bisabuelo B", "Bisabuela B", "Micaela", "Isabel");
+  family("Salvador", "Isabel", "Salva", "Marisa");
+  family("Francisco", "Micaela", "Maite", "Anabel", "Padre");
+  family("Salva", "Ana", "Sara", "Leo");
+  family("Óscar", "Maite", "Akane", "Mikel");
+  family("Rafael", "Anabel", "Noemi", "Ángel");
+  if (!mother) {
+    t.links.push({ type: "parent", kind: "Biológica", a: "Padre", b: "Yo" });
+    return t;
+  }
+  add("F", "Madre");
+  family("Padre", "Madre", "Yo");
+  if (maternal) {
+    add("M", "Abuelo materno", "Tío");
+    add("F", "Abuela materna");
+    family("Abuelo materno", "Abuela materna", "Madre", "Tío");
+  }
   return t;
 }

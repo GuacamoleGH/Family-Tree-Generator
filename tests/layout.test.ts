@@ -9,7 +9,7 @@ import {
   hiddenNodes,
   type Direction,
 } from "../src/layout";
-import { complex, portrait } from "./fixture";
+import { complex, portrait, secondUncles } from "./fixture";
 test("1.000 personas, primos casados, adopción, varias parejas y diez generaciones", () => {
   const t = complex(1000);
   t.people[0].second = "Fernández de la Fuente ".repeat(5);
@@ -136,6 +136,83 @@ test("Los tíos y sus parejas quedan del lado del padre o la madre al plegar ram
       if (!hidden.has(id)) expect(x(id)).toBeLessThan(x("2"));
     for (const id of ["19", "20", "22", "23"])
       if (!hidden.has(id)) expect(x(id)).toBeGreaterThan(x("3"));
+  }
+});
+
+test("Las familias de los tíos abuelos no cruzan las ramas de los abuelos", () => {
+  const t = portrait({ greatUncles: true });
+  const g = layout(t);
+  const x = (id: number) => g.byId.get(String(id))!.x;
+  expect(x(11)).toBeLessThan(x(8));
+  expect(x(15)).toBeLessThan(x(12));
+  expect(Math.max(x(25), x(26))).toBeLessThan(Math.min(x(4), x(5)));
+  expect(Math.min(x(32), x(33))).toBeGreaterThan(Math.max(x(6), x(7)));
+  expect(Math.max(x(27), x(28), x(29))).toBeLessThan(Math.min(x(16), x(17)));
+  expect(Math.min(x(34), x(35), x(36))).toBeGreaterThan(
+    Math.max(x(19), x(20), x(22), x(23)),
+  );
+  expect(Math.max(x(30), x(31))).toBeLessThan(x(18));
+  expect(Math.min(x(37), x(38))).toBeGreaterThan(Math.max(x(21), x(24)));
+  const hidden = hiddenNodes(g.rel, [["5", "Hermanos"]]);
+  const folded = foldedLayout(t, hidden, g.rel);
+  expect(folded.byId.has("25")).toBe(false);
+  expect(folded.byId.get("5")!.x).toBeLessThan(folded.byId.get("4")!.x);
+});
+
+test("Cada grupo de tíos segundos queda bajo sus padres y separado de los tíos directos", () => {
+  const t = portrait({ greatUncles: true, bothGrandparents: true });
+  for (const pass of [0, 1]) {
+    if (pass) {
+      t.links.reverse();
+      t.people.reverse();
+    }
+    const g = layout(t);
+    const x = (id: number) => g.byId.get(String(id))!.x;
+    const families = [25, 39, 46].sort((a, b) => x(a) - x(b));
+    let end = -Infinity;
+    for (const id of families) {
+      const kids = [x(id + 2), x(id + 3), x(id + 4)];
+      const mid = (x(id) + x(id + 1)) / 2;
+      expect(Math.min(mid, ...kids) - end).toBeGreaterThan(W + 80);
+      end = Math.max(mid, ...kids);
+    }
+    expect(Math.min(x(16), x(17), x(2)) - end).toBeGreaterThan(W + 80);
+    expect(x(2)).toBeLessThan(x(3));
+  }
+});
+
+test("Los hijos de una tía abuela no se mezclan con los hermanos del padre", () => {
+  for (const options of [
+    {},
+    { mother: false },
+    { maternal: false },
+    { me: "Padre" },
+    { me: "Maite" },
+  ]) {
+    const t = secondUncles(options);
+    for (const pass of [0, 1]) {
+      if (pass) {
+        t.links.reverse();
+        t.people.reverse();
+      }
+      const g = layout(t);
+      const span = (...ids: string[]) => {
+        const xs = ids.map((id) => g.byId.get(id)!.x + W / 2);
+        return [Math.min(...xs), Math.max(...xs)];
+      };
+      const apart = (a: number[], b: number[]) =>
+        expect(a[1] < b[0] || b[1] < a[0]).toBe(true);
+      // Cada tramo incluye a los padres: así tampoco se cruzan sus líneas.
+      apart(
+        span("Salvador", "Isabel", "Marisa", "Salva", "Ana"),
+        span("Francisco", "Micaela", "Maite", "Óscar", "Anabel", "Padre"),
+      );
+      const row = g.byId.get("Padre")!.y;
+      for (const id of ["Marisa", "Salva", "Maite", "Anabel"])
+        expect(g.byId.get(id)!.y).toBe(row);
+      // Un tío sin hijos sigue en la generación de su hermana.
+      if (g.byId.has("Tío")) expect(g.byId.get("Tío")!.y).toBe(row);
+    }
   }
 });
 

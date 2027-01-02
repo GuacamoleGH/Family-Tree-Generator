@@ -47,7 +47,13 @@ export function nameLines(p: Person) {
     ...wrap([p.first, p.second].filter(Boolean).join(" ")),
   ];
 }
-export type NodePos = { p: Person; x: number; y: number; height: number };
+export type NodePos = {
+  p: Person;
+  x: number;
+  y: number;
+  height: number;
+  members: string[];
+};
 export type Wire = {
   path: string;
   label: string;
@@ -223,29 +229,84 @@ export function layout(t: Tree, original?: ReturnType<typeof neighbors>) {
   for (const g of order.slice().reverse()) {
     const children = [...outgoing.get(g)!];
     if (children.length) g.rank = Math.min(...children.map((c) => c.rank)) - 1;
-    (rows[g.rank] ??= []).push(g);
   }
+  // Los hermanos comparten generación aunque alguno no tenga hijos. Si un
+  // matrimonio entre generaciones lo impide, se conserva el cálculo anterior.
+  const placed = new Set<Group>();
+  for (const start of order) {
+    if (placed.has(start)) continue;
+    const generation = new Map([[start, 0]]);
+    let consistent = true;
+    for (const [g, rank] of generation)
+      for (const [near, step] of [
+        [g.up, -1],
+        [outgoing.get(g)!, 1],
+      ] as const)
+        for (const other of near) {
+          const known = generation.get(other);
+          if (known === undefined) generation.set(other, rank + step);
+          else if (known !== rank + step) consistent = false;
+        }
+    const first = Math.min(...generation.values());
+    for (const [g, rank] of generation) {
+      placed.add(g);
+      if (consistent) g.rank = rank - first;
+    }
+  }
+  for (const g of order.slice().reverse()) (rows[g.rank] ??= []).push(g);
   const pos = (id: string) => {
     const g = groups.get(id)!;
     return g.left + g.members.indexOf(id);
   };
   const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  // Los hermanos de cada ascendiente van por fuera de su lado de la pareja.
-  // Se mueve el grupo entero para mantener juntas las parejas de los tíos.
   // Conserva la línea directa aunque el plegado oculte la ficha «Yo».
   const lineage = original ?? rel;
   const ancestors = new Set(lineage.get(t.me)?.Ascendientes);
+  // Con pareja, separa también a los hermanos propios de la familia política.
+  const partners = lineage.get(t.me)?.Parejas;
+  if (partners?.size) for (const id of [t.me, ...partners]) ancestors.add(id);
   for (const id of ancestors)
     for (const parent of lineage.get(id)!.Ascendientes) ancestors.add(parent);
   const direct = new Set(
     blocks.filter((g) => g.members.some((id) => ancestors.has(id))),
   );
-  const branches = new Map<Group, { anchor: Group; side: number }>();
-  for (const anchor of direct) {
+  const branches = new Map<
+    Group,
+    { anchor: Group; side: number; family?: Group }
+  >();
+  const childOnLine = new Map<Group, { group: Group; side: number }>();
+  const hasNiecesOrNephews = (id: string) =>
+    [...lineage.get(id)!.Hermanos].some(
+      (sibling) => lineage.get(sibling)!.Descendientes.size,
+    );
+  // Desde los padres hacia arriba, orienta hacia fuera la rama con descendencia.
+  for (const anchor of order.slice().reverse()) {
+    if (!direct.has(anchor)) continue;
     const parents = anchor.members.filter((id) => ancestors.has(id));
-    if (parents.length < 2) continue;
+    const child = childOnLine.get(anchor);
+    if (child && parents.length === 2 && anchor.members.length === 2) {
+      const outer = child.side < 0 ? 0 : 1;
+      if (
+        hasNiecesOrNephews(parents[1 - outer]) &&
+        !hasNiecesOrNephews(parents[outer])
+      ) {
+        anchor.members.reverse();
+        parents.reverse();
+      }
+    }
     for (const [i, id] of parents.entries()) {
-      const side = i === 0 ? -1 : 1;
+      // Con un solo progenitor conocido, su familia sigue en el mismo lado.
+      const side =
+        parents.length === 1
+          ? (child?.side ?? (anchor.members[0] === id ? -1 : 1))
+          : i === 0
+            ? -1
+            : 1;
+      // Si ambos abuelos tienen sobrinos, las dos familias deben quedar
+      // al exterior del mismo progenitor, sin invadir la otra rama.
+      const siblingSide = child && hasNiecesOrNephews(id) ? child.side : side;
+      for (const parent of rel.get(id)!.Ascendientes)
+        childOnLine.set(groups.get(parent)!, { group: anchor, side });
       for (const sibling of rel.get(id)!.Hermanos) {
         const group = groups.get(sibling)!;
         if (
@@ -253,9 +314,22 @@ export function layout(t: Tree, original?: ReturnType<typeof neighbors>) {
           !direct.has(group) &&
           !branches.has(group)
         )
-          branches.set(group, { anchor, side });
+          branches.set(group, { anchor, side: siblingSide });
       }
     }
+  }
+  // Mantén a los hijos de los tíos abuelos más lejos del centro que a los tíos,
+  // incluso si una de las familias tiene muchos más descendientes que la otra.
+  for (const [group, { anchor, side }] of branches) {
+    const child = childOnLine.get(anchor)?.group;
+    if (!child) continue;
+    for (const kid of outgoing.get(group)!)
+      if (kid.rank === child.rank && !direct.has(kid) && !branches.has(kid))
+        branches.set(kid, {
+          anchor: child,
+          side: side + Math.sign(side),
+          family: group,
+        });
   }
   // Ordena por la ficha concreta del hijo (también dentro de una pareja).
   // Agrupa los bloques contiguos que se solaparían y desplázalos juntos.
@@ -275,14 +349,22 @@ export function layout(t: Tree, original?: ReturnType<typeof neighbors>) {
       return (
         center(left?.anchor ?? a) - center(right?.anchor ?? b) ||
         (left?.side ?? 0) - (right?.side ?? 0) ||
+        (left?.family?.left ?? 0) - (right?.family?.left ?? 0) ||
         center(a) - center(b)
       );
+    });
+    // Deja un hueco mayor al cambiar de familia entre los tíos segundos
+    // o al pasar de estos a los hermanos del progenitor.
+    const widths = row.map((g, i) => {
+      const family = branches.get(g)?.family;
+      const next = branches.get(row[i + 1])?.family;
+      return g.members.length + branchGap + (family !== next ? 48 / dx : 0);
     });
     let offset = 0;
     const runs: { start: number; sum: number; n: number }[] = [];
     for (const [i, g] of row.entries()) {
       const run = { start: i, sum: desired.get(g)! - offset, n: 1 };
-      offset += g.members.length + branchGap;
+      offset += widths[i];
       while (runs.length) {
         const prev = runs.at(-1)!;
         if (prev.sum / prev.n <= run.sum / run.n) break;
@@ -297,7 +379,7 @@ export function layout(t: Tree, original?: ReturnType<typeof neighbors>) {
     for (const run of runs)
       for (let j = run.start; j < run.start + run.n; j++) {
         row[j].left = offset + run.sum / run.n;
-        offset += row[j].members.length + branchGap;
+        offset += widths[j];
       }
   }
   for (const row of rows) if (row) align(row, "Ascendientes");
@@ -330,6 +412,7 @@ export function layout(t: Tree, original?: ReturnType<typeof neighbors>) {
     g.members.forEach((id) => {
       const n = {
         p: people.get(id)!,
+        members: g.members,
         x: pos(id) * dx,
         y: tops[g.rank],
         height: heights[g.rank],
@@ -386,7 +469,7 @@ export function layout(t: Tree, original?: ReturnType<typeof neighbors>) {
     used.push([lo, hi, lane]);
     const bottom = row + parents.find((p) => p.y === row)!.height;
     const top = bottom + 18 + (12 * lane) / (lane + 2),
-      lower = bottom + 38 + (12 * lane) / (lane + 2);
+      lower = bottom + 38 + (18 * lane) / (lane + 1);
     junctions.set(key, [mid, top]);
     const line = parents
       .map((p, i) =>

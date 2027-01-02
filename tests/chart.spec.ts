@@ -236,6 +236,58 @@ test("Navegación real con mil fichas", async ({ page }) => {
   await expect(page.locator(".zoomBar small")).not.toHaveText("0%");
 });
 
+test("Los tíos abuelos y sus hijos conservan su lado al plegar y desplegar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await seed(page, portrait({ greatUncles: true }));
+  await page.getByLabel("Ajustar a pantalla").click();
+  await page.waitForTimeout(330);
+  const card = (id: number) =>
+    page.getByRole("button", { name: "Persona " + id, exact: true });
+  const x = async (id: number) => (await card(id).boundingBox())!.x;
+  await page.screenshot({ path: ".tmp/great-uncles.png" });
+  for (const [owner, sibling, child, uncle, side] of [
+    [5, 25, 29, 16, "left"],
+    [6, 32, 36, 22, "right"],
+  ] as const) {
+    const toggle = page.getByLabel("Ocultar hermanos de Persona " + owner, {
+      exact: true,
+    });
+    await expect(toggle).toHaveClass(new RegExp(side));
+    await toggle.click();
+    await expect(card(sibling)).toHaveCount(0);
+    await expect(card(child)).toHaveCount(0);
+    await page
+      .getByLabel("Mostrar hermanos de Persona " + owner, { exact: true })
+      .click();
+    await expect(card(child)).toBeVisible();
+    expect((await x(sibling)) < (await x(owner))).toBe(side === "left");
+    expect((await x(child)) < (await x(uncle))).toBe(side === "left");
+  }
+});
+
+test("Los dos abuelos pueden plegar sus familias por separado en el mismo lado", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2560, height: 1100 });
+  await seed(page, portrait({ greatUncles: true, bothGrandparents: true }));
+  await page.getByLabel("Ajustar a pantalla").click();
+  await page.waitForTimeout(330);
+  const toggle = (id: number) =>
+    page.getByLabel("Ocultar hermanos de Persona " + id, { exact: true });
+  const card = (id: number) =>
+    page.getByRole("button", { name: "Persona " + id, exact: true });
+  await page.screenshot({ path: ".tmp/extended-family.png" });
+  await toggle(4).click();
+  await expect(card(41)).toHaveCount(0);
+  await expect(card(27)).toBeVisible();
+  await toggle(5).click();
+  await expect(card(27)).toHaveCount(0);
+  await expect(card(48)).toHaveCount(0);
+  await expect(card(16)).toBeVisible();
+});
+
 test("Ocho bisabuelos, nombres largos y ramas maternas plegadas en ambos temas", async ({
   page,
 }) => {
