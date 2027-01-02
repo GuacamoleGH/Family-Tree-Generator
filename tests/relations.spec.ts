@@ -25,6 +25,7 @@ test("Pareja, filiación, desvincular, corregir y añadir un progenitor adoptivo
     .getByRole("combobox", { name: "Sexo", exact: true })
     .selectOption("F");
   await page.getByPlaceholder("DD/MM/AAAA o solo año").fill("10/11/2006");
+  await page.getByLabel("Lugar de nacimiento").fill("Aldea del Río");
   await dialog.getByText("Añadir persona").click();
   await page.getByLabel("Menú de usuario").click();
   await button("Ajustes").click();
@@ -35,6 +36,15 @@ test("Pareja, filiación, desvincular, corregir y añadir un progenitor adoptivo
   await button("Lara").click();
   await expect(dialog.getByText("10 de noviembre de 2006")).toBeVisible();
   await expect(dialog.locator(".facts")).toContainText("años");
+  await button("Añadir hermano").click();
+  const place = page.getByLabel("Lugar de nacimiento");
+  await expect(place).toHaveValue("Aldea del Río");
+  await place.fill("Otra aldea");
+  await name.fill("Rosa");
+  await expect(place).toHaveValue("Otra aldea");
+  await expect(page.getByLabel("Notas")).toHaveAttribute("rows", "2");
+  await page.getByLabel("Cerrar panel").click();
+  await button("Lara").click();
   await button("Añadir padre").click();
   await name.fill("Pablo");
   await button("Añadir padre").click();
@@ -43,6 +53,9 @@ test("Pareja, filiación, desvincular, corregir y añadir un progenitor adoptivo
   await expect(
     page.getByRole("combobox", { name: "Sexo", exact: true }),
   ).toHaveValue("F");
+  await expect(
+    page.getByLabel("Vincular con").locator("option").last(),
+  ).toHaveText("Lara — 10/11/2006");
   await expect(page.getByText("También es madre de:")).toBeVisible();
   await expect(page.getByRole("checkbox")).toBeChecked();
   await name.fill("Ana");

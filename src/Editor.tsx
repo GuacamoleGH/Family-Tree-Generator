@@ -1,8 +1,9 @@
 import { Place } from "./Place";
 import { useState, type FormEvent } from "react";
-import { ArrowDownUp } from "lucide-react";
+
 import {
   fresh,
+  displayDate,
   eligibleChildren,
   addRelative,
   family,
@@ -40,6 +41,7 @@ export function Editor({
       ? { ...base!, placeholder: false }
       : {
           ...fresh(),
+          birthPlace: action === "Hermano" ? base?.birthPlace : undefined,
           status:
             !t.people.length && action === "Persona" ? "alive" : "unknown",
           sex:
@@ -66,7 +68,7 @@ export function Editor({
     partners.length === 1 ? partners[0].id : partners.length ? "" : "none",
   );
   const [shared, S] = useState(parents.map((x) => x.id));
-  const [swap, flip] = useState<boolean>();
+
   const [busy, B] = useState(false),
     [error, E] = useState("");
   const actual =
@@ -75,8 +77,7 @@ export function Editor({
       : action === "Hermano"
         ? parents.filter((x) => shared.includes(x.id))
         : parents;
-  const inverse =
-    swap ?? reversed(t, actual, action === "Hijo" ? undefined : base);
+  const inverse = reversed(t, actual, action === "Hijo" ? undefined : base);
   const names = suggest(
     action,
     base,
@@ -94,7 +95,8 @@ export function Editor({
     .sort((a, b) => full(a).localeCompare(full(b), "es"));
   const options = choices.map((x) => (
     <option key={x.id} value={x.id}>
-      {full(x)} {x.birth}
+      {full(x)}
+      {x.birth && " — " + displayDate(x.birth)}
     </option>
   ));
   function input(field: keyof Person, label: string, fallback = "", hint = "") {
@@ -287,16 +289,6 @@ export function Editor({
             {input("first", "Primer apellido", names[0])}
             {input("second", "Segundo apellido", names[1])}
           </div>
-          {action === "Hijo" && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => flip(!inverse)}
-            >
-              <ArrowDownUp />
-              Invertir sugerencias de apellidos
-            </button>
-          )}
           <div className="two">
             <label>
               Sexo
@@ -386,6 +378,7 @@ export function Editor({
                       .map((x) => (
                         <option key={x.id} value={x.id}>
                           {full(x)}
+                          {x.birth && " — " + displayDate(x.birth)}
                         </option>
                       ))}
                   </select>
@@ -436,7 +429,8 @@ export function Editor({
           <label className="notes">
             Notas
             <textarea
-              rows={3}
+              rows={2}
+              style={{ resize: "vertical" }}
               value={p.notes || ""}
               onChange={(e) => set({ ...p, notes: e.target.value })}
             />
