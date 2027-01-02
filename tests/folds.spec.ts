@@ -45,6 +45,13 @@ test("Los hermanos se pliegan en ambos sentidos y el árbol se comprime a los pa
     await expect(page.locator(".zoomBar")).toBeInViewport({ ratio: 0.99 });
     await page.screenshot({ path: ".tmp/parents-" + width + ".png" });
     if (width > 900) {
+      // La flecha de hermanos abre también a los padres que los unen.
+      await arrow("Mostrar hermanos de Madre").click();
+      for (const name of ["Tío", "Abuelo materno", "Abuela materna"])
+        await expect(card(name)).toHaveCount(1);
+      await expect(page.locator(".card")).toHaveCount(6);
+      await arrow("Ver solo a mí y a mis padres").click();
+      await expect(page.locator(".card")).toHaveCount(3);
       // Las flechas recuperan cada rama por separado.
       await arrow("Mostrar ascendientes de Madre").click();
       await expect(card("Abuela materna")).toBeVisible();

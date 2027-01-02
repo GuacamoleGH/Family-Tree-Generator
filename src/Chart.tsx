@@ -141,15 +141,15 @@ export function Chart({
           gaps.set(gap, [...(gaps.get(gap) ?? []), arrow]);
         };
         const own = foldsOf.get(id) ?? [];
+        for (const [, d, ids] of own)
+          if (d === "Hermanos")
+            add(
+              d,
+              ids!,
+              original.byId.get(ids!.find((k) => original.byId.has(k))!)!.x <
+                original.byId.get(id)!.x,
+            );
         if (graph.rel.get(id)!.Ascendientes.size) {
-          for (const [, d, ids] of own)
-            if (d === "Hermanos")
-              add(
-                d,
-                ids!,
-                original.byId.get(ids!.find((k) => original.byId.has(k))!)!.x <
-                  original.byId.get(id)!.x,
-              );
           // El lado sale del árbol dibujado: puede variar al plegar ramas.
           for (const left of [true, false]) {
             const ids = siblingsBeside(graph, line, id, left);
@@ -391,11 +391,7 @@ export function Chart({
     key = d + cls,
     where = "",
   ) {
-    if (
-      !targets.length ||
-      (d === "Hermanos" && !graph.rel.get(id)?.Ascendientes.size)
-    )
-      return null;
+    if (!targets.length) return null;
     const closed = closedFold(id, d, targets);
     if (!closed && targets.every((k) => hidden.has(k))) return null;
     const title =
@@ -419,7 +415,16 @@ export function Chart({
           mark("");
           fold(
             closed
-              ? folds.filter((f) => f !== closed)
+              ? folds.filter(
+                  (f) =>
+                    f !== closed &&
+                    // Los hermanos cuelgan de los padres: ábrelos a la vez.
+                    !(
+                      d === "Hermanos" &&
+                      f[0] === id &&
+                      f[1] === "Ascendientes"
+                    ),
+                )
               : [...folds, [id, d, targets]],
           );
         }}
