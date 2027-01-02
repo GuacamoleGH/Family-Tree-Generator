@@ -107,12 +107,13 @@ export function Chart({
       d: Direction;
       ids: string[];
       left: boolean;
-      both: boolean;
       x: number;
       top: number;
     };
     const arrows = new Map<string, Arrow[]>();
     const gaps = new Map<string, Arrow[]>();
+    const foldsOf = new Map<string, Fold[]>();
+    for (const f of folds) foldsOf.set(f[0], [...(foldsOf.get(f[0]) ?? []), f]);
     const first = graph.nodes
       .filter((n) => n.members[0] === n.p.id)
       .sort((a, b) => a.y - b.y || a.x - b.x);
@@ -122,18 +123,12 @@ export function Chart({
       const touching =
         next && next.y === start.y && next.x - end.x - W < 2 * 42;
       for (const id of start.members) {
-        const add = (
-          d: Direction,
-          ids: string[],
-          left: boolean,
-          both = false,
-        ) => {
+        const add = (d: Direction, ids: string[], left: boolean) => {
           const arrow: Arrow = {
             id,
             d,
             ids,
             left,
-            both,
             x: left ? start.x - 22 : end.x + W + 22,
             top: start.height / 2,
           };
@@ -145,25 +140,24 @@ export function Chart({
               : start.p.id + ":right";
           gaps.set(gap, [...(gaps.get(gap) ?? []), arrow]);
         };
+        const own = foldsOf.get(id) ?? [];
         if (graph.rel.get(id)!.Ascendientes.size) {
-          const sides = [true, false].map((left) =>
-            siblingsBeside(original, line, id, left),
-          );
-          for (const [side, ids] of sides.entries())
-            if (
-              ids.some((k) => !hidden.has(k)) ||
-              (ids.length && closedFold(id, "Hermanos", ids))
-            )
+          for (const [, d, ids] of own)
+            if (d === "Hermanos")
               add(
-                "Hermanos",
-                ids,
-                !side,
-                sides.every((s) => s.length),
+                d,
+                ids!,
+                original.byId.get(ids!.find((k) => original.byId.has(k))!)!.x <
+                  original.byId.get(id)!.x,
               );
+          // El lado sale del árbol dibujado: puede variar al plegar ramas.
+          for (const left of [true, false]) {
+            const ids = siblingsBeside(graph, line, id, left);
+            if (ids.length) add("Hermanos", ids, left);
+          }
         }
         // Solo el botón de comprimir pliega parejas; la flecha las recupera.
-        for (const [owner, d, ids] of folds)
-          if (owner === id && d === "Parejas") add(d, ids!, false);
+        for (const [, d, ids] of own) if (d === "Parejas") add(d, ids!, false);
       }
     }
     for (const [key, list] of gaps) {
@@ -173,7 +167,7 @@ export function Chart({
         arrow.top += step * (i - (list.length - 1) / 2);
     }
     return arrows;
-  }, [graph, folds, hidden, original, line]);
+  }, [graph, folds, original, line]);
   const anchor = useRef<{ id: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const a = anchor.current;
@@ -600,7 +594,7 @@ export function Chart({
                 )}
                 {sideArrows
                   .get(p.id)
-                  ?.map((arrow) =>
+                  ?.map((arrow, _, all) =>
                     toggle(
                       p.id,
                       arrow.d,
@@ -613,8 +607,9 @@ export function Chart({
                           : ChevronRight,
                       { left: arrow.x - x, top: arrow.top },
                       name,
-                      undefined,
-                      arrow.both
+                      arrow.d + arrow.left + arrow.ids.join(":"),
+                      all.filter((a) => a.d === "Hermanos").length > 1 &&
+                        arrow.d === "Hermanos"
                         ? " a la " + (arrow.left ? "izquierda" : "derecha")
                         : "",
                     ),

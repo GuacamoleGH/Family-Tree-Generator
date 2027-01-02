@@ -270,6 +270,59 @@ test("Comprimir deja solo a «Yo» y a sus padres", () => {
   expect(parentsOnly(g, "")).toEqual([]);
 });
 
+test("Desde el árbol comprimido cada flecha abre un solo paso", () => {
+  for (const t of [
+    portrait({ greatUncles: true, bothGrandparents: true }),
+    secondUncles(),
+    secondUncles({ me: "Padre" }),
+    secondUncles({ me: "Francisco" }),
+  ]) {
+    const g = layout(t);
+    let folds = parentsOnly(g, t.me),
+      hidden = hiddenNodes(g.rel, folds);
+    for (let steps = 0; hidden.size; steps++) {
+      expect(steps).toBeLessThan(t.people.length);
+      // Solo se pulsan flechas visibles: las de hermanos exigen ver a los padres.
+      const active = folds.filter(
+        ([id, dir, ids]) =>
+          !hidden.has(id) &&
+          ids!.every((k) => hidden.has(k)) &&
+          (dir !== "Hermanos" ||
+            [...g.rel.get(id)!.Ascendientes].some((k) => !hidden.has(k))),
+      );
+      expect(active.length).toBeGreaterThan(0);
+      for (const f of active) {
+        const next = hiddenNodes(
+          g.rel,
+          folds.filter((x) => x !== f),
+        );
+        const shown = [...hidden].filter((k) => !next.has(k));
+        expect(shown.length).toBeGreaterThan(0);
+        for (const k of shown)
+          expect(
+            f[2]!.includes(k) ||
+              f[2]!.some((target) => g.rel.get(target)!.Parejas.has(k)),
+          ).toBe(true);
+      }
+      folds = folds.filter((x) => x !== active[0]);
+      hidden = hiddenNodes(g.rel, folds);
+    }
+  }
+  const t = secondUncles(),
+    g = layout(t);
+  const open = parentsOnly(g, t.me).filter(
+    ([id, dir]) => id !== "Madre" || dir !== "Ascendientes",
+  );
+  const hidden = hiddenNodes(g.rel, open);
+  expect([...g.rel.keys()].filter((k) => !hidden.has(k)).sort()).toEqual([
+    "Abuela materna",
+    "Abuelo materno",
+    "Madre",
+    "Padre",
+    "Yo",
+  ]);
+});
+
 test("Añadir una persona conserva lo comprimido y la deja a la vista", () => {
   const before = secondUncles();
   const folds = parentsOnly(layout(before), before.me);
@@ -288,7 +341,7 @@ test("Añadir una persona conserva lo comprimido y la deja a la vista", () => {
   // Una tía materna exige abrir la rama materna, pero no la paterna.
   const aunt = visible(["Abuelo materno", "Abuela materna"]);
   expect(aunt).toContain("Nueva");
-  expect(aunt).toContain("Tío");
+  expect(aunt).not.toContain("Tío");
   expect(aunt).not.toContain("Francisco");
   // Si desaparece la relación plegada, el pliegue no puede quedarse atascado.
   const t = structuredClone(before);

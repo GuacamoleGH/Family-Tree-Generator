@@ -47,8 +47,25 @@ test("Los hermanos se pliegan en ambos sentidos y el árbol se comprime a los pa
     if (width > 900) {
       // Las flechas recuperan cada rama por separado.
       await arrow("Mostrar ascendientes de Madre").click();
+      await expect(card("Abuela materna")).toBeVisible();
+      await expect(page.locator(".card")).toHaveCount(5);
+      await page.screenshot({ path: ".tmp/one-step.png" });
+      await arrow("Mostrar hermanos de Madre").click();
       await expect(card("Tío")).toBeVisible();
-      await expect(card("Francisco")).toHaveCount(0);
+      await expect(page.locator(".card")).toHaveCount(6);
+      // Los tíos aparecen con sus parejas, pero sin sus hijos.
+      await arrow("Mostrar ascendientes de Padre").click();
+      await expect(page.locator(".card")).toHaveCount(8);
+      await arrow("Mostrar hermanos de Padre").click();
+      await expect(page.locator(".card")).toHaveCount(12);
+      await expect(card("Óscar")).toBeVisible();
+      await expect(card("Mikel")).toHaveCount(0);
+      await page.screenshot({ path: ".tmp/steps.png" });
+      // Cerrar y volver a abrir una rama conserva lo que había dentro.
+      await arrow("Ocultar ascendientes de Padre").click();
+      await expect(page.locator(".card")).toHaveCount(6);
+      await arrow("Mostrar ascendientes de Padre").click();
+      await expect(page.locator(".card")).toHaveCount(12);
     }
     await arrow("Expandir todo").click();
     await expect(card("Yo")).toBeInViewport();
@@ -69,6 +86,8 @@ test("Comprimir también recoge a la pareja y a los hijos", async ({ page }) => 
   await page.getByLabel(/Mostrar descendientes de .*Claudia Ruiz/).click();
   await expect(page.locator(".card")).toHaveCount(6);
   await page.getByLabel("Mostrar hermanos de Claudia Ruiz").click();
+  await expect(page.locator(".card")).toHaveCount(8);
+  await page.getByLabel(/Mostrar descendientes de .*Mateo Ruiz/).click();
   await expect(page.locator(".card")).toHaveCount(9);
 });
 

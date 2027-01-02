@@ -111,33 +111,55 @@ export function siblingsBeside(
     (k) => !line.has(k) && g.byId.get(k)!.x < x === left,
   );
 }
-// Deja solo a «Yo» y a sus padres con los mismos pliegues que usan las flechas.
+// Deja solo a «Yo» y a sus padres. Pliega también cada rama por dentro, de modo
+// que cada flecha muestre un único paso y no todo lo que hay detrás.
 export function parentsOnly(g: ReturnType<typeof layout>, me: string) {
   const own = g.rel.get(me);
   if (!own) return [];
-  const line = directLine(g.rel, me),
-    keep = new Set([me, ...own.Ascendientes]);
+  const keep = new Set([me, ...own.Ascendientes]),
+    seen = new Set(keep);
   const folds: Fold[] = [];
-  const add = (id: string, dir: Direction, ids: string[]) => {
-    if (ids.length) folds.push([id, dir, ids]);
+  // Cada persona recuerda desde qué pariente se llega a ella.
+  type Via = "hijo" | "progenitor" | "pareja";
+  const queue: [string, Via][] = [...keep].map((id) => [id, "hijo"]);
+  const fresh = (ids: Iterable<string>) => [...ids].filter((k) => !seen.has(k));
+  const visit = (ids: string[], via: Via) => {
+    for (const id of ids) {
+      seen.add(id);
+      queue.push([id, via]);
+    }
   };
+  const add = (id: string, dir: Direction, ids: string[], via: Via) => {
+    if (ids.length) folds.push([id, dir, ids]);
+    visit(ids, via);
+  };
+  const families = new Map<string, string[][]>();
   for (const [key, kids] of g.families)
-    if (key.split(":").includes(me))
-      add(
-        me,
-        "Descendientes",
-        kids.map((n) => n.p.id),
-      );
-  for (const left of [true, false])
-    add(me, "Hermanos", siblingsBeside(g, line, me, left));
-  for (const id of own.Ascendientes)
-    add(id, "Ascendientes", [...g.rel.get(id)!.Ascendientes]);
-  for (const id of keep)
-    add(
-      id,
-      "Parejas",
-      [...g.rel.get(id)!.Parejas].filter((k) => !keep.has(k)),
-    );
+    for (const id of key.split(":"))
+      families.set(id, [...(families.get(id) ?? []), kids.map((n) => n.p.id)]);
+  for (const [id, via] of queue) {
+    const r = g.rel.get(id)!,
+      parents = fresh(r.Ascendientes);
+    // Un coprogenitor sin vínculo de pareja aparece junto a su hijo.
+    if (parents.length < r.Ascendientes.size) visit(parents, "pareja");
+    else add(id, "Ascendientes", parents, "hijo");
+    if (via !== "progenitor") {
+      const siblings = fresh(r.Hermanos),
+        x = g.byId.get(id)!.x;
+      for (const left of [true, false])
+        add(
+          id,
+          "Hermanos",
+          siblings.filter((k) => g.byId.get(k)!.x < x === left),
+          "progenitor",
+        );
+    }
+    for (const kids of families.get(id) ?? [])
+      add(id, "Descendientes", fresh(kids), "progenitor");
+    // Las parejas de tíos y primos aparecen con ellos.
+    if (via === "hijo") add(id, "Parejas", fresh(r.Parejas), "pareja");
+    else visit(fresh(r.Parejas), "pareja");
+  }
   const hidden = hiddenNodes(g.rel, folds);
   const rest = [...g.rel.keys()].filter((k) => !keep.has(k) && !hidden.has(k));
   if (rest.length) folds.push([me, "Resto", rest]);
