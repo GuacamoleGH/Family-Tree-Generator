@@ -28,9 +28,9 @@ Cada cuenta tiene un documento de árbol en SQLite. El servidor comprueba la pro
 
 ## Navegación
 
-Pulsa una tarjeta para abrir sus datos o marca una persona como «Yo». En pantallas táctiles, el primer toque selecciona y muestra las acciones rápidas. El segundo abre la ficha. Busca por nombre o apellidos, arrastra para desplazarte y usa la rueda o dos dedos para acercar. Un halo verde identifica a «Yo». Un contorno de contraste indica la ficha seleccionada y las líneas azules resaltan sus vínculos de filiación. Las flechas de cada ficha controlan ascendientes, descendientes, hermanos y parejas. Se reserva el espacio de las ramas ocultas. La línea neutra une parejas y es discontinua en casos de separación o divorcio. Las líneas discontinuas de filiación indican adopción. Al alejarte por debajo del 18 % se muestra una vista general. Acércate para leer las fichas y plegar ramas.
+Pulsa **+** para añadir un familiar. En pantallas táctiles, el primer toque sobre la tarjeta selecciona y el segundo abre la ficha. Busca por nombre o apellidos, arrastra para desplazarte y usa la rueda o dos dedos para acercar. Un halo verde identifica a «Yo». Las flechas controlan ascendientes, descendientes y hermanos. El árbol se reorganiza alrededor de la tarjeta pulsada al plegar. La línea de pareja es discontinua en casos de separación o divorcio. Las líneas discontinuas de filiación indican adopción. El ajuste automático mantiene al menos un 65 % de zoom. En árboles extensos puedes arrastrar para ver el resto.
 
-El parentesco se calcula respecto a «Yo» por distancia al antepasado común. Se comparan también las rutas por pareja y se elige la más corta. En un empate se prefiere la filiación. Si faltan conexiones se indica en la tarjeta.
+El parentesco se calcula respecto a «Yo» por distancia al antepasado común. Se comparan también las relaciones políticas con nombre habitual. En un empate se prefiere la filiación. Si falta una referencia o no hay un término breve, se omite la etiqueta.
 
 ## Intercambio de datos
 
@@ -167,7 +167,21 @@ La prueba `node scripts/backup-test.mjs` crea una copia nativa con una cuenta fi
 
 ## Actualización
 
-Antes de actualizar, comprueba y guarda fuera del equipo una copia reciente. Consulta las migraciones y las notas de versión de PocketBase. En una copia Git actualiza con `git pull --ff-only` solo si el remoto contiene la revisión deseada. Con un ZIP, extrae el nuevo código en otra carpeta y conserva tu `.env`, el mismo proyecto y el mismo volumen. Repite la validación y la construcción, y ejecuta `docker compose up -d --wait raices` y `docker compose ps`. Comprueba los registros con `docker compose logs --tail 60 raices`. Para volver a una versión incompatible utiliza su copia y un volumen nuevo.
+Para la instalación existente en Ubuntu, entra en la carpeta de `compose.yaml`. Conserva el mismo `.env`, la clave de cifrado y el volumen. Comprueba que tienes espacio para otra copia completa de los datos. Mantén también una copia externa cifrada. Desde la rama `main` ejecuta lo siguiente.
+
+```bash
+git pull --ff-only origin main && bash scripts/actualizar.sh
+```
+
+El script construye la imagen mientras la web sigue activa. Después detiene Raíces brevemente para copiar los datos a una carpeta privada en `backups/`. Si la copia falla intenta arrancar el contenedor anterior. Esta carpeta contiene una copia directa de los datos y las fotos. El restaurador de ZIP se usa solo para las instantáneas de PocketBase.
+
+Después de arrancar la imagen nueva, el script carga GeoNames y comprueba el índice. Compara el archivo JavaScript de la portada pública con el del contenedor. Si la actualización falla, revisa el último paso y `docker compose logs --tail 60 raices`. Si solo falla la comprobación pública, revisa el túnel y la caché y repite la verificación sin detener la aplicación.
+
+```bash
+bash scripts/actualizar.sh --check
+```
+
+Entra con tu cuenta y escribe «Mál» y «guaro» en Lugar de nacimiento. Comprueba que se sugieren Málaga y Guaro. Una petición anónima devuelve 401. Con sesión, una búsqueda sin coincidencias devuelve una lista vacía y un índice ausente o ilegible devuelve 503.
 
 ## Tecnologías y licencias
 
@@ -185,6 +199,8 @@ Con el servicio actualizado y en marcha, ejecuta el mismo comando para la primer
 docker compose exec -T raices node scripts/geonames.mjs
 ```
 
+Añade `--check` para comprobar los 256 archivos, la presencia de datos internacionales y las entradas de Málaga y Guaro sin descargar nada. Usa `--offline` para reconstruir con los cuatro volcados locales. Si falla la validación del índice nuevo, se mantiene el anterior.
+
 El índice en el volumen independiente `places` combina España, cities500 y los nombres administrativos de primer y segundo nivel de [GeoNames](https://download.geonames.org/export/dump/readme.txt), bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Raíces adapta los nombres al español, normaliza las búsquedas y prioriza España. El script cambia de índice al terminar de construirlo. Mientras escribes solo se consulta el propio servidor. Si falta el índice puedes seguir escribiendo texto libre.
 
-La actualización crea una tabla de sesiones y requiere volver a entrar una vez. Haz una copia del volumen antes de aplicar la migración. El servidor permite 15 minutos desde la última renovación. Cada pestaña la renueva cada minuto y al ocultarse o cerrarse si el navegador lo permite. Si el dispositivo suspende todas las pestañas o pierde la conexión durante ese tiempo, pide iniciar sesión de nuevo.
+En instalaciones anteriores a la tabla de sesiones, la primera actualización requiere volver a entrar una vez. El servidor permite 15 minutos desde la última renovación. Cada pestaña la renueva cada minuto y al ocultarse o cerrarse si el navegador lo permite. Si el dispositivo suspende todas las pestañas o pierde la conexión durante ese tiempo, pide iniciar sesión de nuevo.

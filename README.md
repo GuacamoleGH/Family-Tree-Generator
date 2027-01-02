@@ -10,11 +10,11 @@ La ficha que marcas como **Yo** sirve de referencia para calcular los parentesco
 
 El borde rosa identifica a las mujeres, el azul a los hombres y el gris a las personas cuyo sexo no se ha indicado. La línea neutra une a las parejas. Si están separadas o divorciadas, la línea es discontinua.
 
-Puedes buscar por nombre o apellidos, acercarte con dos dedos y plegar ramas sin que las demás personas cambien de sitio.
+Puedes buscar por nombre o apellidos y acercarte con dos dedos. Las flechas de arriba pliegan los antepasados, las laterales controlan los hermanos y las de abajo muestran u ocultan los descendientes. Al plegar una rama, la tarjeta pulsada se queda en su sitio y el resto del árbol se ajusta al espacio disponible.
 
 ## Las fichas familiares
 
-Basta un nombre para empezar. En móvil, toca una tarjeta para seleccionarla y ver los accesos rápidos. Toca la tarjeta seleccionada para abrir la ficha. Desde cada ficha puedes añadir familiares o vincular personas que ya están en el árbol. Raíces sugiere apellidos que puedes corregir y admite fechas aproximadas como «hacia 1890». Si eliminas una ficha por error, puedes recuperarla desde la papelera junto con sus vínculos.
+Basta un nombre para empezar. Toca **+** en una tarjeta para añadir familiares o vincular a alguien que ya esté en el árbol. En móvil, toca la tarjeta para seleccionarla y vuelve a tocarla para abrir la ficha. En **Relaciones directas**, pulsa el nombre para ir a otra ficha o los tres puntos para corregir un vínculo. Raíces sugiere apellidos y lugares editables y admite fechas aproximadas como «hacia 1890». Si eliminas una ficha por error, puedes recuperarla desde la papelera junto con sus vínculos.
 
 <p align="center">
   <img src="docs/mobile.png" width="31%" alt="Árbol en el móvil con el tema claro">
