@@ -70,7 +70,7 @@ const fold = (s) =>
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
-export async function publish(dir, admin1, admin2, datasets) {
+export async function publish(dir, admin1, admin2, datasets, validate = false) {
   const countries = new Intl.DisplayNames(["es"], { type: "region" });
   const buckets = Array.from({ length: 256 }, () => []);
   const seen = new Set(),
@@ -117,6 +117,8 @@ export async function publish(dir, admin1, admin2, datasets) {
       JSON.stringify(rows.map(([q, label, rank]) => [q, label, rank >= 4])),
     );
   }
+  // Solo cambia el puntero después de comprobar el índice nuevo completo.
+  if (validate) await verify(dir, version);
   await writeFile(join(dir, version + ".tmp"), version);
   await rename(join(dir, version + ".tmp"), join(dir, "current"));
   if (/^[a-f0-9-]{36}$/.test(old))
@@ -135,10 +137,11 @@ async function* dumps() {
     yield new TextDecoder().decode(bytes);
   }
 }
-async function verify(dir) {
-  const version = await readFile(join(dir, "current"), "utf8");
+async function verify(dir, version) {
+  version ??= await readFile(join(dir, "current"), "utf8");
   if (!/^[a-f0-9-]{36}$/.test(version)) throw Error("Versión no válida");
   let total = 0;
+  let international = false;
   const samples = new Set([
     "malaga, andalucia, espana",
     "guaro, malaga, andalucia, espana",
@@ -151,9 +154,11 @@ async function verify(dir) {
       if ((q.charCodeAt(0) * 31 + q.charCodeAt(1)) % 256 !== i)
         throw Error("Prefijo incorrecto");
       if (es) samples.delete(q);
+      else international = true;
       total++;
     }
   }
+  if (!international) throw Error("Falta el volcado internacional cities500.");
   if (samples.size)
     throw Error("Faltan lugares en el índice: " + [...samples].join("; "));
   console.log("Índice legible. Málaga y Guaro disponibles. Registros:", total);
@@ -167,7 +172,6 @@ else if (import.meta.main) {
     throw Error("Faltan regiones o provincias");
   console.log(
     "GeoNames CC BY 4.0. Lugares indexados",
-    await publish(root, a, b, dumps()),
+    await publish(root, a, b, dumps(), true),
   );
-  await verify(root);
 }

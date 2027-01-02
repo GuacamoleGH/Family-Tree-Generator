@@ -4,8 +4,19 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
 import PocketBase from "pocketbase";
+import { publish } from "./geonames.mjs";
+import { readFile } from "node:fs/promises";
 const url = "http://127.0.0.1:8123";
 const dir = ".tmp/test-" + randomUUID();
+const geo = dir + "-places";
+const sample = "1\tAldea\t\t\t\t\tP\tPPL\tES";
+await publish(geo, new Map(), new Map(), [sample]);
+const previous = await readFile(geo + "/current", "utf8");
+await assert.rejects(
+  publish(geo, new Map(), new Map(), [sample], true),
+  /cities500/,
+);
+assert.equal(await readFile(geo + "/current", "utf8"), previous);
 const env = {
   ...process.env,
   RAICES_GEO_DIR: dir + "/absent",
