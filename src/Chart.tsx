@@ -314,7 +314,11 @@ export function Chart({
     name = full(graph.byId.get(id)!.p),
     key = d + cls,
   ) {
-    if (!targets.length) return null;
+    if (
+      !targets.length ||
+      (d === "Hermanos" && !graph.rel.get(id)?.Ascendientes.size)
+    )
+      return null;
     const closed = folds.find(
       ([owner, dir, ids]) =>
         dir === d &&
@@ -402,7 +406,11 @@ export function Chart({
             if (!parents.length) return null;
             const anchor = parents[0];
             const targets = kids.map((k) => k.p.id);
-            const [left, top] = graph.junctions.get(key) ?? [
+            const shownKey = parents
+              .map((n) => n.p.id)
+              .sort()
+              .join(":");
+            const [left, top] = graph.junctions.get(shownKey) ?? [
               parents.reduce((sum, n) => sum + n.x + W / 2, 0) / parents.length,
               anchor.y + anchor.height + 18,
             ];

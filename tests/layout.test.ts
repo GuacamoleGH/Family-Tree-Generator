@@ -1,5 +1,14 @@
 import { test, expect } from "vitest";
-import { layout, W, H, hiddenNodes, type Direction } from "../src/layout";
+import {
+  foldedLayout,
+  bounds,
+  lifeYears,
+  layout,
+  W,
+  H,
+  hiddenNodes,
+  type Direction,
+} from "../src/layout";
 import { complex } from "./fixture";
 test("1.000 personas, primos casados, adopción, varias parejas y diez generaciones", () => {
   const t = complex(1000);
@@ -108,7 +117,6 @@ test("Seis generaciones ordenadas por la posición de cada hijo", () => {
   }
 });
 
-import { foldedLayout, bounds } from "../src/layout";
 test("Plegar la rama materna oculta tíos, parejas y primos y recupera su espacio", () => {
   const t = complex();
   t.links = t.links.filter((l) => l.a !== "prima");
@@ -125,4 +133,20 @@ test("Plegar la rama materna oculta tíos, parejas y primos y recupera su espaci
   expect(next.wires.every((w) => w.ids.every((id) => next.byId.has(id)))).toBe(
     true,
   );
+});
+
+test("Las ramas con matrimonios entre primos también se pliegan", () => {
+  const t = complex(),
+    g = layout(t);
+  const hidden = hiddenNodes(g.rel, [["mama", "Ascendientes"]]);
+  for (const id of ["tio", "prima", "sobrino"])
+    expect(hidden.has(id)).toBe(true);
+  for (const id of ["mama", "hermano", "yo"])
+    expect(hidden.has(id)).toBe(false);
+});
+test("Años y estado sin símbolos ambiguos", () => {
+  const p = { ...complex().people[0], status: "dead" as const };
+  expect(lifeYears({ ...p, sex: "M" })).toBe("Fallecido");
+  expect(lifeYears({ ...p, birth: "1914" })).toBe("1914–Fallecida");
+  expect(lifeYears({ ...p, birth: "1940", death: "2025" })).toBe("1940–2025");
 });

@@ -102,7 +102,22 @@ export function hiddenNodes(rel: ReturnType<typeof neighbors>, folds: Fold[]) {
     if (!r || hidden.has(id)) continue;
     const before = reachable(id, hidden);
     for (const k of targets ?? r[dir]) if (r[dir].has(k)) hidden.add(k);
-    if (dir === "Ascendientes") for (const k of r.Hermanos) hidden.add(k);
+    if (dir === "Ascendientes") {
+      // Un matrimonio entre primos puede dar acceso a la misma rama por otra vía.
+      const ancestors = new Set(r.Ascendientes),
+        collateral = new Set(r.Hermanos);
+      for (const person of ancestors) {
+        hidden.add(person);
+        for (const parent of rel.get(person)!.Ascendientes)
+          ancestors.add(parent);
+      }
+      for (const person of collateral) {
+        if (person === id) continue;
+        hidden.add(person);
+        for (const child of rel.get(person)!.Descendientes)
+          collateral.add(child);
+      }
+    }
     const after = reachable(id, hidden);
     for (const k of before) if (!after.has(k)) hidden.add(k);
   }
@@ -351,8 +366,26 @@ export function layout(t: Tree) {
       .join("");
     for (const child of children) {
       const isAdopted = ids.some((id) => adopted.has(id + ":" + child.p.id));
-      const down =
-        child.y === bottom + dy - H
+      // Entre familias ordenadas la interpolación mantiene ese orden incluso
+      // cuando las horizontales largas de varias parejas se superpondrían.
+      const adjacent = child.y === bottom + dy - H;
+      const single = children.length === 1 && adjacent;
+      const down = single
+        ? "C" +
+          mid +
+          " " +
+          (bottom + 38) +
+          " " +
+          x(child) +
+          " " +
+          (bottom + 38) +
+          " " +
+          x(child) +
+          " " +
+          (child.y - 18) +
+          "V" +
+          child.y
+        : adjacent
           ? "H" + x(child) + "V" + child.y
           : "H" +
             (child.x - 25) +
@@ -364,7 +397,7 @@ export function layout(t: Tree) {
             child.y;
       wires.push({
         ids: [...ids, child.p.id],
-        path: line + "M" + mid + " " + top + "V" + lower + down,
+        path: line + "M" + mid + " " + top + (single ? "" : "V" + lower) + down,
         label:
           parents.map((p) => full(p.p)).join(" y ") + " → " + full(child.p),
         pair: false,

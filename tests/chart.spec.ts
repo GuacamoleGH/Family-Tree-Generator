@@ -125,6 +125,10 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
   await expect(page.locator(".card")).toHaveCount(8);
   const mine = await page.locator(".mine .card").textContent();
   expect((await positions())[mine!].x).toBeCloseTo(initial[mine!].x, 2);
+  await page.getByLabel("Ocultar ascendientes de Inés López").click();
+  await expect(page.locator(".card")).toHaveCount(1);
+  await expect(page.locator(".toggle")).toHaveCount(1);
+  await page.getByLabel("Mostrar ascendientes de Inés López").click();
   await page.getByLabel("Mostrar hermanos de Inés López").click();
   expect((await positions())[mine!].x).toBeCloseTo(initial[mine!].x, 2);
   await mother.hover();
