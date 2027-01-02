@@ -7,6 +7,11 @@ import {
   W,
   H,
   hiddenNodes,
+  parentsOnly,
+  liveFolds,
+  reveal,
+  siblingsBeside,
+  directLine,
   type Direction,
 } from "../src/layout";
 import { complex, portrait, secondUncles } from "./fixture";
@@ -214,6 +219,82 @@ test("Los hijos de una tía abuela no se mezclan con los hermanos del padre", ()
       if (g.byId.has("Tío")) expect(g.byId.get("Tío")!.y).toBe(row);
     }
   }
+});
+
+test("Cada hermano puede plegar a los demás sin ocultar la línea directa", () => {
+  const t = secondUncles(),
+    g = layout(t),
+    line = directLine(g.rel, t.me);
+  const beside = (id: string) =>
+    [true, false].map((left) => siblingsBeside(g, line, id, left));
+  expect(beside("Salva").flat()).toEqual(["Marisa"]);
+  expect(beside("Marisa").flat()).toEqual(["Salva"]);
+  expect(beside("Isabel").flat()).toEqual([]);
+  for (const [id, r] of g.rel)
+    for (const ids of beside(id)) {
+      if (!ids.length) continue;
+      const hidden = hiddenNodes(g.rel, [[id, "Hermanos", ids]]);
+      for (const k of line) expect(hidden.has(k)).toBe(false);
+      // Los hermanos que quedan conservan su lado al recolocar el árbol.
+      const next = foldedLayout(t, hidden, g.rel);
+      for (const k of r.Hermanos)
+        if (next.byId.has(k))
+          expect(next.byId.get(k)!.x < next.byId.get(id)!.x).toBe(
+            g.byId.get(k)!.x < g.byId.get(id)!.x,
+          );
+      expect(ids.every((k) => hidden.has(k))).toBe(true);
+    }
+});
+
+test("Comprimir deja solo a «Yo» y a sus padres", () => {
+  for (const t of [
+    complex(),
+    portrait({ greatUncles: true }),
+    secondUncles(),
+    secondUncles({ mother: false }),
+    secondUncles({ me: "Padre" }),
+    secondUncles({ me: "Francisco" }),
+    secondUncles({ me: "Bisabuelo F" }),
+  ]) {
+    t.people.push({ ...t.people[0], id: "suelta" });
+    const g = layout(t),
+      hidden = hiddenNodes(g.rel, parentsOnly(g, t.me));
+    expect(
+      t.people
+        .map((p) => p.id)
+        .filter((id) => !hidden.has(id))
+        .sort(),
+    ).toEqual([t.me, ...g.rel.get(t.me)!.Ascendientes].sort());
+  }
+  const g = layout(secondUncles());
+  expect(parentsOnly(g, "")).toEqual([]);
+});
+
+test("Añadir una persona conserva lo comprimido y la deja a la vista", () => {
+  const before = secondUncles();
+  const folds = parentsOnly(layout(before), before.me);
+  const visible = (parents: string[], id = "Nueva") => {
+    const t = structuredClone(before);
+    t.people.push({ ...t.people[0], id, name: id });
+    for (const a of parents)
+      t.links.push({ type: "parent", kind: "Biológica", a, b: id });
+    const g = layout(t);
+    const open = reveal(g.rel, liveFolds(g.rel, folds), id);
+    const hidden = hiddenNodes(g.rel, open);
+    return t.people.map((p) => p.id).filter((k) => !hidden.has(k));
+  };
+  for (const parents of [["Yo"], ["Padre", "Madre"]])
+    expect(visible(parents).sort()).toEqual(["Madre", "Nueva", "Padre", "Yo"]);
+  // Una tía materna exige abrir la rama materna, pero no la paterna.
+  const aunt = visible(["Abuelo materno", "Abuela materna"]);
+  expect(aunt).toContain("Nueva");
+  expect(aunt).toContain("Tío");
+  expect(aunt).not.toContain("Francisco");
+  // Si desaparece la relación plegada, el pliegue no puede quedarse atascado.
+  const t = structuredClone(before);
+  t.links = t.links.filter((l) => l.b !== "Madre");
+  const rel = layout(t).rel;
+  expect(liveFolds(rel, folds).some(([id]) => id === "Madre")).toBe(false);
 });
 
 test("Plegar la rama materna oculta tíos, parejas y primos y recupera su espacio", () => {

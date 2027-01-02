@@ -31,7 +31,7 @@ En la imagen, Inés ha marcado su ficha como **Yo**. Por eso Claudia aparece com
 | Para… | Usa… |
 | --- | --- |
 | Encontrar a alguien | La búsqueda por nombre o apellidos. Escribe «sofia» para encontrar a Sofía. |
-| Ver u ocultar familiares | Las flechas superiores para antepasados, las laterales para hermanos y las inferiores para descendientes. |
+| Ver u ocultar familiares | Las flechas superiores para antepasados, las laterales para hermanos, en ambos sentidos, y las inferiores para descendientes. El botón de comprimir deja solo a ti y a tus padres. |
 | Recuperar una rama | La misma flecha o **Expandir todo** si quieres abrirlas todas. |
 | Moverte por el árbol | Arrastra el fondo. Usa la rueda, dos dedos o los controles de zoom. |
 | Volver a tu ficha | **Volver a mí** en la esquina inferior derecha. |

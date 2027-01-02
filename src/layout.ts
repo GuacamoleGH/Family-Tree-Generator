@@ -90,7 +90,59 @@ export function neighbors(t: Tree) {
         if (child !== id) r.Hermanos.add(child);
   return rel;
 }
-export type Fold = [string, Direction, string[]?];
+// «Resto» oculta a quien no queda detrás de ninguna flecha.
+export type Fold = [string, Direction | "Resto", string[]?];
+// «Yo», su pareja y todos sus antepasados.
+export function directLine(rel: ReturnType<typeof neighbors>, me: string) {
+  const line = new Set(rel.has(me) ? [me, ...rel.get(me)!.Parejas] : []);
+  for (const id of line)
+    for (const parent of rel.get(id)!.Ascendientes) line.add(parent);
+  return line;
+}
+// Hermanos que pliega cada flecha lateral. Nunca incluye la línea directa.
+export function siblingsBeside(
+  g: ReturnType<typeof layout>,
+  line: Set<string>,
+  id: string,
+  left: boolean,
+) {
+  const x = g.byId.get(id)!.x;
+  return [...g.rel.get(id)!.Hermanos].filter(
+    (k) => !line.has(k) && g.byId.get(k)!.x < x === left,
+  );
+}
+// Deja solo a «Yo» y a sus padres con los mismos pliegues que usan las flechas.
+export function parentsOnly(g: ReturnType<typeof layout>, me: string) {
+  const own = g.rel.get(me);
+  if (!own) return [];
+  const line = directLine(g.rel, me),
+    keep = new Set([me, ...own.Ascendientes]);
+  const folds: Fold[] = [];
+  const add = (id: string, dir: Direction, ids: string[]) => {
+    if (ids.length) folds.push([id, dir, ids]);
+  };
+  for (const [key, kids] of g.families)
+    if (key.split(":").includes(me))
+      add(
+        me,
+        "Descendientes",
+        kids.map((n) => n.p.id),
+      );
+  for (const left of [true, false])
+    add(me, "Hermanos", siblingsBeside(g, line, me, left));
+  for (const id of own.Ascendientes)
+    add(id, "Ascendientes", [...g.rel.get(id)!.Ascendientes]);
+  for (const id of keep)
+    add(
+      id,
+      "Parejas",
+      [...g.rel.get(id)!.Parejas].filter((k) => !keep.has(k)),
+    );
+  const hidden = hiddenNodes(g.rel, folds);
+  const rest = [...g.rel.keys()].filter((k) => !keep.has(k) && !hidden.has(k));
+  if (rest.length) folds.push([me, "Resto", rest]);
+  return folds;
+}
 export function hiddenNodes(rel: ReturnType<typeof neighbors>, folds: Fold[]) {
   // Solo los vínculos dibujados mantienen conectada una rama.
   function reachable(start: string, blocked: Set<string>) {
@@ -106,6 +158,10 @@ export function hiddenNodes(rel: ReturnType<typeof neighbors>, folds: Fold[]) {
   for (const [id, dir, targets] of folds) {
     const r = rel.get(id);
     if (!r || hidden.has(id)) continue;
+    if (dir === "Resto") {
+      for (const k of targets!) hidden.add(k);
+      continue;
+    }
     const before = reachable(id, hidden);
     for (const k of targets ?? r[dir]) if (r[dir].has(k)) hidden.add(k);
     if (dir === "Ascendientes") {
@@ -128,6 +184,28 @@ export function hiddenNodes(rel: ReturnType<typeof neighbors>, folds: Fold[]) {
     for (const k of before) if (!after.has(k)) hidden.add(k);
   }
   return hidden;
+}
+// Tras editar el árbol, descarta los pliegues que ya no ocultan a nadie.
+export function liveFolds(rel: ReturnType<typeof neighbors>, folds: Fold[]) {
+  return folds.filter(
+    ([id, dir, ids]) =>
+      rel.has(id) &&
+      (!ids ||
+        ids.some((k) =>
+          dir === "Resto" ? rel.has(k) : rel.get(id)![dir].has(k),
+        )),
+  );
+}
+// Abre solo los pliegues que impiden ver a una persona.
+export function reveal(
+  rel: ReturnType<typeof neighbors>,
+  folds: Fold[],
+  id: string,
+) {
+  const kept: Fold[] = [];
+  for (const f of folds)
+    if (!hiddenNodes(rel, [...kept, f]).has(id)) kept.push(f);
+  return kept;
 }
 export function foldedLayout(
   t: Tree,

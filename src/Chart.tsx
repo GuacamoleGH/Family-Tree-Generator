@@ -11,6 +11,8 @@ import {
   ChevronUp,
   ChevronDown,
   Expand,
+  Heart,
+  Shrink,
 } from "lucide-react";
 import { type Tree, type Action, missingParents, full } from "./model";
 import { Avatar } from "./Photo";
@@ -20,6 +22,11 @@ import {
   layout,
   hiddenNodes,
   foldedLayout,
+  directLine,
+  siblingsBeside,
+  parentsOnly,
+  liveFolds,
+  reveal,
   W,
   dx,
   type Fold,
@@ -76,28 +83,13 @@ export function Chart({
       window.removeEventListener("keydown", escape);
     };
   }, [menu]);
-  // Un único origen para los controles laterales de cada grupo de hermanos.
-  const siblingBranches = useMemo(() => {
-    const order = new Set<string>(t.me ? [t.me] : []);
-    for (const id of order)
-      for (const parent of original.rel.get(id)!.Ascendientes)
-        order.add(parent);
-    for (const p of t.people) order.add(p.id);
-    const claimed = new Set<string>(),
-      branches = new Map<string, Set<string>>();
-    for (const id of order)
-      for (const parent of original.rel.get(id)!.Ascendientes) {
-        if (claimed.has(parent)) continue;
-        claimed.add(parent);
-        const subset = branches.get(id) ?? new Set<string>();
-        for (const kid of original.rel.get(parent)!.Descendientes)
-          if (kid !== id) subset.add(kid);
-        branches.set(id, subset);
-      }
-    return branches;
-  }, [original, t]);
-  const [folds, fold] = useState<Fold[]>([]);
-  useLayoutEffect(() => fold([]), [t]);
+  const line = useMemo(() => directLine(original.rel, t.me), [original, t]);
+  // Los pliegues se conservan al editar el árbol.
+  const [allFolds, fold] = useState<Fold[]>([]);
+  const folds = useMemo(
+    () => liveFolds(original.rel, allFolds),
+    [original, allFolds],
+  );
   const hidden = useMemo(
     () => hiddenNodes(original.rel, folds),
     [original, folds],
@@ -107,6 +99,81 @@ export function Chart({
     [t, hidden, original],
   );
   const shown = graph.nodes;
+  // Cada hermano puede plegar a los que tiene a un lado. En el hueco entre dos
+  // tarjetas coinciden las flechas de ambas, así que se apilan sin taparse.
+  const sideArrows = useMemo(() => {
+    type Arrow = {
+      id: string;
+      d: Direction;
+      ids: string[];
+      left: boolean;
+      both: boolean;
+      x: number;
+      top: number;
+    };
+    const arrows = new Map<string, Arrow[]>();
+    const gaps = new Map<string, Arrow[]>();
+    const first = graph.nodes
+      .filter((n) => n.members[0] === n.p.id)
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    for (const [i, start] of first.entries()) {
+      const end = graph.byId.get(start.members.at(-1)!)!;
+      const next = first[i + 1];
+      const touching =
+        next && next.y === start.y && next.x - end.x - W < 2 * 42;
+      for (const id of start.members) {
+        const add = (
+          d: Direction,
+          ids: string[],
+          left: boolean,
+          both = false,
+        ) => {
+          const arrow: Arrow = {
+            id,
+            d,
+            ids,
+            left,
+            both,
+            x: left ? start.x - 22 : end.x + W + 22,
+            top: start.height / 2,
+          };
+          arrows.set(id, [...(arrows.get(id) ?? []), arrow]);
+          const gap = left
+            ? start.p.id
+            : touching
+              ? next.p.id
+              : start.p.id + ":right";
+          gaps.set(gap, [...(gaps.get(gap) ?? []), arrow]);
+        };
+        if (graph.rel.get(id)!.Ascendientes.size) {
+          const sides = [true, false].map((left) =>
+            siblingsBeside(original, line, id, left),
+          );
+          for (const [side, ids] of sides.entries())
+            if (
+              ids.some((k) => !hidden.has(k)) ||
+              (ids.length && closedFold(id, "Hermanos", ids))
+            )
+              add(
+                "Hermanos",
+                ids,
+                !side,
+                sides.every((s) => s.length),
+              );
+        }
+        // Solo el botón de comprimir pliega parejas; la flecha las recupera.
+        for (const [owner, d, ids] of folds)
+          if (owner === id && d === "Parejas") add(d, ids!, false);
+      }
+    }
+    for (const [key, list] of gaps) {
+      const node = graph.byId.get(key.replace(/:right$/, ""))!;
+      const step = Math.min(42, node.height / list.length);
+      for (const [i, arrow] of list.entries())
+        arrow.top += step * (i - (list.length - 1) / 2);
+    }
+    return arrows;
+  }, [graph, folds, hidden, original, line]);
   const anchor = useRef<{ id: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const a = anchor.current;
@@ -120,6 +187,12 @@ export function Chart({
         a.y - n.y,
       );
   }, [graph]);
+  const fit = useRef(false);
+  useLayoutEffect(() => {
+    if (!fit.current) return;
+    fit.current = false;
+    frame();
+  }, [folds]);
   const box = useMemo(() => bounds(graph.nodes), [graph]);
   const current =
     graph.byId.get(focus.id) || graph.byId.get(t.me) || graph.nodes[0];
@@ -272,7 +345,7 @@ export function Chart({
     if (!focus.id) return;
     if (hidden.has(focus.id)) {
       pending.current = true;
-      fold([]);
+      fold(reveal(original.rel, folds, focus.id));
     } else if (graph.byId.has(focus.id)) frame(focus.id);
   }, [focus]);
   useLayoutEffect(() => {
@@ -304,6 +377,15 @@ export function Chart({
       n.y * view.k + view.y < view.h + 200,
   );
 
+  function closedFold(id: string, d: Direction, targets: string[]) {
+    return folds.find(
+      ([owner, dir, ids]) =>
+        dir === d &&
+        (owner === id || d === "Descendientes") &&
+        // Puede haber familiares añadidos después de plegar.
+        ids?.some((k) => targets.includes(k)),
+    );
+  }
   function toggle(
     id: string,
     d: Direction,
@@ -313,21 +395,21 @@ export function Chart({
     style?: React.CSSProperties,
     name = full(graph.byId.get(id)!.p),
     key = d + cls,
+    where = "",
   ) {
     if (
       !targets.length ||
       (d === "Hermanos" && !graph.rel.get(id)?.Ascendientes.size)
     )
       return null;
-    const closed = folds.find(
-      ([owner, dir, ids]) =>
-        dir === d &&
-        (owner === id || d === "Descendientes") &&
-        ids?.join(":") === targets.join(":"),
-    );
+    const closed = closedFold(id, d, targets);
     if (!closed && targets.every((k) => hidden.has(k))) return null;
     const title =
-      (closed ? "Mostrar " : "Ocultar ") + d.toLowerCase() + " de " + name;
+      (closed ? "Mostrar " : "Ocultar ") +
+      d.toLowerCase() +
+      where +
+      " de " +
+      name;
     return (
       <button
         key={key}
@@ -432,7 +514,7 @@ export function Chart({
               key,
             );
           })}
-          {visible.map(({ p, x, y, height, members }) => {
+          {visible.map(({ p, x, y, height }) => {
             const mine = p.id === t.me,
               active = p.id === highlighted;
             const name = full(p);
@@ -442,8 +524,6 @@ export function Chart({
             const missing = missingParents(
               biological.get(p.id)!.map((id) => original.byId.get(id)!.p),
             );
-            const toLeft = (id: string) =>
-              original.byId.get(id)!.x < original.byId.get(p.id)!.x;
             const surname = [p.first, p.second].filter(Boolean).join(" ");
             return (
               <div
@@ -518,32 +598,27 @@ export function Chart({
                   "up",
                   ChevronUp,
                 )}
-                {[true, false].map((left) => {
-                  const ids = [...(siblingBranches.get(p.id) ?? [])].filter(
-                    (id) => toLeft(id) === left,
-                  );
-                  if (!ids.length) return null;
-                  // Dos coprogenitores pueden tener hermanos en el mismo lado.
-                  const owners = members.filter((member) =>
-                    [...(siblingBranches.get(member) ?? [])].some(
-                      (id) => toLeft(id) === left,
+                {sideArrows
+                  .get(p.id)
+                  ?.map((arrow) =>
+                    toggle(
+                      p.id,
+                      arrow.d,
+                      arrow.ids,
+                      arrow.left ? "left" : "right",
+                      arrow.d === "Parejas"
+                        ? Heart
+                        : arrow.left
+                          ? ChevronLeft
+                          : ChevronRight,
+                      { left: arrow.x - x, top: arrow.top },
+                      name,
+                      undefined,
+                      arrow.both
+                        ? " a la " + (arrow.left ? "izquierda" : "derecha")
+                        : "",
                     ),
-                  );
-                  const edge = left ? members[0] : members.at(-1)!;
-                  const offset =
-                    graph.byId.get(edge)!.x - x + (left ? -22 : W + 22);
-                  const top =
-                    height / 2 +
-                    42 * (owners.indexOf(p.id) - (owners.length - 1) / 2);
-                  return toggle(
-                    p.id,
-                    "Hermanos",
-                    ids,
-                    left ? "left" : "right",
-                    left ? ChevronLeft : ChevronRight,
-                    { left: offset, top },
-                  );
-                })}
+                  )}
               </div>
             );
           })}
@@ -602,12 +677,31 @@ export function Chart({
           <Crosshair />
           <span className="wide">Volver a mí</span>
         </button>
+        <button
+          className="icon"
+          title="Ver solo a mí y a mis padres"
+          aria-label="Ver solo a mí y a mis padres"
+          disabled={!t.me}
+          onClick={() => {
+            mark("");
+            openMenu(null);
+            fit.current = true;
+            fold(parentsOnly(original, t.me));
+          }}
+        >
+          <Shrink />
+        </button>
         {!!folds.length && (
           <button
             title="Expandir todo"
             className="icon"
             aria-label="Expandir todo"
-            onClick={() => fold([])}
+            onClick={() => {
+              // Mantén a la vista la tarjeta actual al recuperar el árbol.
+              const n = graph.byId.get(highlighted) ?? current;
+              anchor.current = { id: n.p.id, x: n.x, y: n.y };
+              fold([]);
+            }}
           >
             <Expand />
           </button>
