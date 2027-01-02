@@ -24,7 +24,6 @@ export function UsernameField({
           required
           minLength={3}
           maxLength={30}
-          placeholder="Ej. ana.soto"
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />

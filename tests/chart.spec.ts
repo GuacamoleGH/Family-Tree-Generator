@@ -152,6 +152,7 @@ test("Ramas, zoom y búsqueda", async ({ page }) => {
   await expect(page.locator(".mine")).toBeVisible();
   await page.screenshot({ path: ".tmp/mobile.png", animations: "disabled" });
   await page.locator(".mine .card").click();
+  await page.waitForTimeout(330);
   await page.screenshot({ path: ".tmp/person.png", animations: "disabled" });
 });
 

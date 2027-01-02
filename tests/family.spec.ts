@@ -6,10 +6,12 @@ test("Ficha, apellidos, vínculos y papelera en móvil", async ({ page }) => {
   const btn = (name: string) => page.getByRole("button", { name, exact: true });
   await btn("Crear cuenta").click();
   await page
-    .getByPlaceholder("tu@correo.com")
+    .getByLabel("Correo electrónico")
     .fill(crypto.randomUUID() + "@example.com");
   await page.getByLabel("Nombre de usuario", { exact: true }).fill("andrea");
-  await page.getByPlaceholder("Mínimo 10 caracteres").fill(crypto.randomUUID());
+  await page
+    .locator('input[autocomplete="new-password"]')
+    .fill(crypto.randomUUID());
   await btn("Crear cuenta").click();
   await expect(page.getByPlaceholder("Buscar persona")).toHaveCount(0);
   for (const name of ["Papelera", "Deshacer", "Añadir persona"])

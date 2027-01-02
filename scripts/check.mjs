@@ -8,6 +8,7 @@ const url = "http://127.0.0.1:8123";
 const dir = ".tmp/test-" + randomUUID();
 const env = {
   ...process.env,
+  RAICES_GEO_DIR: dir + "/absent",
   REGISTRATION: "true",
   REQUIRE_VERIFICATION: "false",
   SMTP_HOST: "",
@@ -58,6 +59,10 @@ await run({}, async () => {
   const id = await signup(a, "uno@example.com");
   const other = await signup(b, "dos@example.com");
   assert.notEqual(id, other);
+  await assert.rejects(
+    a.send("/api/raices/places", { method: "POST", body: { q: "Mál" } }),
+    (e) => e.status === 503 && e.response.message === "Lugares no disponibles",
+  );
   const db = new DatabaseSync(dir + "/data.db");
   const ttl = () =>
     db

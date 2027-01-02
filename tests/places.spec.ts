@@ -10,12 +10,14 @@ test("Lugares locales sin tildes, teclado, tacto y texto libre", async ({
   await page.goto("/");
   await page.getByText("Crear cuenta").tap();
   await page
-    .getByPlaceholder("tu@correo.com")
+    .getByLabel("Correo electrónico")
     .fill(crypto.randomUUID() + "@example.com");
   await page
     .getByLabel("Nombre de usuario", { exact: true })
     .fill("ubicaciones");
-  await page.getByPlaceholder("Mínimo 10 caracteres").fill(crypto.randomUUID());
+  await page
+    .locator('input[autocomplete="new-password"]')
+    .fill(crypto.randomUUID());
   await page.getByRole("button", { name: "Crear cuenta" }).tap();
   await page.getByText("Crear mi ficha").tap();
   const place = page.getByLabel("Lugar de nacimiento", { exact: true });

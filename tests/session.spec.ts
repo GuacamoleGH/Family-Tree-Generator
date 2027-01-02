@@ -12,10 +12,10 @@ test("La sesión de móvil se mantiene entre pestañas y revoca el acceso al sal
   await page.goto("/");
   await page.getByText("Crear cuenta").click();
   await page
-    .getByPlaceholder("tu@correo.com")
+    .getByLabel("Correo electrónico")
     .fill(crypto.randomUUID() + "@example.com");
   await page.getByLabel("Nombre de usuario", { exact: true }).fill("movil");
-  await page.getByPlaceholder("Mínimo 10 caracteres").fill(password);
+  await page.locator('input[autocomplete="new-password"]').fill(password);
   await page.getByRole("button", { name: "Crear cuenta" }).tap();
   await expect(page.getByText("Crear mi ficha")).toBeVisible();
   const second = await context.newPage();

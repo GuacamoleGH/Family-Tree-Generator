@@ -8,11 +8,11 @@ test("Registro, tema y acceso con correo o nombre de usuario", async ({
   await page.getByText("Crear cuenta").click();
   const email = crypto.randomUUID() + "@example.com",
     password = crypto.randomUUID();
-  await page.getByPlaceholder("tu@correo.com").fill(email);
+  await page.getByLabel("Correo electrónico").fill(email);
   const field = page.getByLabel("Nombre de usuario", { exact: true });
   await expect(field).toHaveAttribute("required", "");
   await field.fill("Árbol_12");
-  await page.getByPlaceholder("Mínimo 10 caracteres").fill(password);
+  await page.locator('input[autocomplete="new-password"]').fill(password);
   await page.getByRole("button", { name: "Crear cuenta" }).click();
   await expect(page.getByLabel("Menú de usuario")).toBeVisible();
   await page.getByLabel("Cambiar tema").click();
@@ -72,5 +72,5 @@ test("Registro, tema y acceso con correo o nombre de usuario", async ({
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await page.getByLabel("Correo o nombre de usuario").fill("rama.sur");
   await page.getByText("¿Has olvidado tu contraseña?").click();
-  await expect(page.getByPlaceholder("tu@correo.com")).toHaveValue("");
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue("");
 });

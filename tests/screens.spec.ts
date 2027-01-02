@@ -10,11 +10,15 @@ test("Cinco anchos, dos temas, árbol vacío y 1.000 personas", async ({
   const favicon = await page.locator("link[rel=icon]").getAttribute("href");
   expect((await page.request.get(favicon!)).ok()).toBe(true);
   await page.getByText("Crear cuenta").click();
+  await expect(page.locator("input[placeholder]")).toHaveCount(0);
+  await expect(page.getByText("Tu árbol es privado")).toBeVisible();
   await page
-    .getByPlaceholder("tu@correo.com")
+    .getByLabel("Correo electrónico")
     .fill(crypto.randomUUID() + "@example.com");
   await page.getByLabel("Nombre de usuario", { exact: true }).fill("pantallas");
-  await page.getByPlaceholder("Mínimo 10 caracteres").fill(crypto.randomUUID());
+  await page
+    .locator('input[autocomplete="new-password"]')
+    .fill(crypto.randomUUID());
   const auth = page.waitForResponse((r) =>
     r.url().endsWith("/auth-with-password"),
   );

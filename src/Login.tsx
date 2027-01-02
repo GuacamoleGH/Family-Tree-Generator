@@ -212,7 +212,6 @@ export function Login() {
             <div className="field">
               <input
                 autoComplete="email"
-                placeholder="tu@correo.com"
                 type="email"
                 required
                 value={email}
@@ -231,8 +230,8 @@ export function Login() {
               <input
                 required
                 type={show ? "text" : "password"}
-                placeholder={
-                  mode === "login" ? undefined : "Mínimo 10 caracteres"
+                aria-describedby={
+                  mode === "login" ? undefined : "password-help"
                 }
                 minLength={mode === "login" ? 1 : 10}
                 autoComplete={
@@ -250,6 +249,11 @@ export function Login() {
                 {show ? <EyeOff /> : <Eye />}
               </button>
             </div>
+            {mode !== "login" && (
+              <span className="username-help" id="password-help">
+                Mínimo 10 caracteres
+              </span>
+            )}
           </label>
         )}
         {mode === "login" && (

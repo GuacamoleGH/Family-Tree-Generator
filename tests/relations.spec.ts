@@ -10,12 +10,14 @@ test("Pareja, filiación, desvincular, corregir y añadir un progenitor adoptivo
   await page.goto("/");
   await button("Crear cuenta").click();
   await page
-    .getByPlaceholder("tu@correo.com")
+    .getByLabel("Correo electrónico")
     .fill(crypto.randomUUID() + "@example.com");
   await page
     .getByLabel("Nombre de usuario", { exact: true })
     .fill("relaciones");
-  await page.getByPlaceholder("Mínimo 10 caracteres").fill(crypto.randomUUID());
+  await page
+    .locator('input[autocomplete="new-password"]')
+    .fill(crypto.randomUUID());
   await button("Crear cuenta").click();
   await button("Crear mi ficha").click();
   await expect(dialog).toHaveAccessibleName("Crear mi ficha");
